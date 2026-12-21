@@ -21,14 +21,14 @@ internal class ApiSession(private val storage: SessionStorage, private val clock
     var onInvalidated: () -> Unit = {}
 
     @Synchronized
-    fun restore(): User? {
+    fun restore(): SavedSession? {
         val saved = storage.read() ?: return null
         if (!saved.expiresAt.isAfter(clock.instant())) {
             storage.clear()
             return null
         }
         current = saved
-        return saved.user
+        return saved
     }
 
     @Synchronized
@@ -38,6 +38,16 @@ internal class ApiSession(private val storage: SessionStorage, private val clock
         storage.write(session)
         current = session
         return session.user
+    }
+
+    @Synchronized
+    fun refreshProfile(token: String, profile: JsonObject): User? {
+        val session = current ?: return null
+        if (session.token != token || token() == null) return null
+        val refreshed = session.copy(profile = profile)
+        storage.write(refreshed)
+        current = refreshed
+        return refreshed.user
     }
 
     @Synchronized

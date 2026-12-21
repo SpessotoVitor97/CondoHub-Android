@@ -45,11 +45,12 @@ internal class ApiUserRepository(
     suspend fun restoreSession(): User? {
         val cached = withContext(Dispatchers.IO) { session.restore() } ?: return null
         return try {
-            getCurrentUser()
+            val profile = api.record("users/me") { it.also { profile -> profile.toUser() } }
+            withContext(Dispatchers.IO) { session.refreshProfile(cached.token, profile) }
         } catch (_: AppError.Network) {
-            cached.takeIf { session.token() != null }
+            cached.user.takeIf { session.token() == cached.token }
         } catch (_: AppError) {
-            session.clear()
+            session.invalidate(cached.token)
             null
         }
     }

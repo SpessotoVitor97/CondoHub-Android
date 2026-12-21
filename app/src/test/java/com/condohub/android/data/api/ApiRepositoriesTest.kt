@@ -149,6 +149,28 @@ class ApiRepositoriesTest {
     }
 
     @Test
+    fun sessionRestoreCachesApartmentReassignmentWithoutExtendingExpiry() = runBlocking {
+        val storage = MemoryStorage()
+        ApiSession(storage, clock).save("saved-token", 3600, Json.parseToJsonElement(profile).jsonObject)
+        val initialExpiry = storage.read()?.expiresAt
+        val restarted = ApiSession(storage, Clock.offset(clock, java.time.Duration.ofMinutes(15)))
+        val restartedApi = CondoApi(server.url("/").toString(), restarted::token, restarted::invalidate)
+        val users = ApiUserRepository(restartedApi, restarted)
+        val apartments = ApiApartmentRepository(restartedApi, restarted::user)
+        val newUnit = UUID.fromString("00000000-0000-0000-0000-000000000002")
+        reply(profile.replace("\"apartmentId\":\"$id\"", "\"apartmentId\":\"$newUnit\""))
+        reply("""{"id":"$newUnit","number":"302","building":"A","floor":3,"parkingSpaces":[],"householdMembers":[],"pets":[],"vehicles":[]}""")
+
+        assertEquals(newUnit, users.restoreSession()?.apartmentId)
+        assertEquals(newUnit, apartments.getApartmentByUser(id).id)
+        assertEquals("/api/v1/users/me", server.takeRequest().path)
+        assertEquals("/api/v1/apartments/$newUnit", server.takeRequest().path)
+        assertEquals(newUnit, storage.read()?.user?.apartmentId)
+        assertEquals("saved-token", storage.read()?.token)
+        assertEquals(initialExpiry, storage.read()?.expiresAt)
+    }
+
+    @Test
     fun cancellationDuringStartupValidationPreservesTheSavedSession() = runBlocking {
         val storage = MemoryStorage()
         val session = ApiSession(storage, clock)
