@@ -1,0 +1,52 @@
+[
+  {
+    "id": "00000000-0000-0000-0000-000000000001",
+    "facilityName": "Swimming Pool",
+    "reservationDate": "2024-09-21T10:00:00",
+    "endTime": "2024-09-21T12:00:00",
+    "status": "confirmed",
+    "numberOfPeople": 4,
+    "residentName": "João Silva",
+    "notes": "Birthday party"
+  },
+  {
+    "id": "00000000-0000-0000-0000-000000000002",
+    "facilityName": "Tennis Court",
+    "reservationDate": "2024-09-22T14:00:00",
+    "endTime": "2024-09-22T16:00:00",
+    "status": "pending",
+    "numberOfPeople": 2,
+    "residentName": "Maria Santos",
+    "notes": "Tennis lesson"
+  },
+  {
+    "id": "00000000-0000-0000-0000-000000000003",
+    "facilityName": "Gym",
+    "reservationDate": "2024-09-23T08:00:00",
+    "endTime": "2024-09-23T09:00:00",
+    "status": "confirmed",
+    "numberOfPeople": 1,
+    "residentName": "Carlos Oliveira",
+    "notes": "Personal training session"
+  },
+  {
+    "id": "00000000-0000-0000-0000-000000000004",
+    "facilityName": "Party Room",
+    "reservationDate": "2024-09-24T18:00:00",
+    "endTime": "2024-09-24T23:00:00",
+    "status": "pending",
+    "numberOfPeople": 20,
+    "residentName": "Ana Costa",
+    "notes": "Family gathering"
+  },
+  {
+    "id": "00000000-0000-0000-0000-000000000005",
+    "facilityName": "Swimming Pool",
+    "reservationDate": "2024-09-25T15:00:00",
+    "endTime": "2024-09-25T17:00:00",
+    "status": "confirmed",
+    "numberOfPeople": 3,
+    "residentName": "Pedro Lima",
+    "notes": "Swimming practice"
+  }
+]
