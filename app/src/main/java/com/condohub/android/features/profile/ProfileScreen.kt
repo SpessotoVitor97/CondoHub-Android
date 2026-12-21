@@ -72,11 +72,9 @@ fun ProfileScreen(dependencies: DependencyContainer) {
         Text(stringResource(R.string.profile), style = CondoTypography.largeTitle)
         ProfileHeader(auth.currentUser)
         ApartmentCard(profile, onRetry = { refreshCount++ })
-        DemoSessionSection(
-            usesApi = dependencies.usesApi,
-            enabled = !isSigningOut,
-            onReset = { showResetConfirmation = true },
-        )
+        if (!dependencies.usesApi) {
+            DemoSessionSection(enabled = !isSigningOut, onReset = { showResetConfirmation = true })
+        }
         signOutError?.let { ErrorBanner(it, onDismiss = { signOutError = null }) }
         Button(
             onClick = {
@@ -112,12 +110,7 @@ fun ProfileScreen(dependencies: DependencyContainer) {
         AlertDialog(
             onDismissRequest = { showResetConfirmation = false },
             title = { Text("Reiniciar demonstração?") },
-            text = {
-                Text(
-                    if (dependencies.usesApi) "Os pagamentos simulados serão removidos sem alterar os dados do condomínio."
-                    else "Os dados de exemplo serão restaurados ao estado inicial.",
-                )
-            },
+            text = { Text("Os dados de exemplo serão restaurados ao estado inicial.") },
             dismissButton = {
                 TextButton({ showResetConfirmation = false }, Modifier.testTag("profile.reset.cancel")) { Text("Cancelar") }
             },
@@ -207,11 +200,11 @@ private fun ProfileDetail(icon: ImageVector, value: String) {
 }
 
 @Composable
-private fun DemoSessionSection(usesApi: Boolean, enabled: Boolean, onReset: () -> Unit) {
+private fun DemoSessionSection(enabled: Boolean, onReset: () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
         SectionHeader(
             "Sessão de demonstração",
-            subtitle = if (usesApi) "A simulação de pagamentos é apenas local." else "Os dados ficam apenas neste dispositivo.",
+            subtitle = "Os dados ficam apenas neste dispositivo.",
         )
         Card(Modifier.fillMaxWidth(), padding = 0.dp) {
             Row(
@@ -223,7 +216,7 @@ private fun DemoSessionSection(usesApi: Boolean, enabled: Boolean, onReset: () -
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
                     Text("Reiniciar demonstração", style = CondoTypography.headline)
                     Text(
-                        if (usesApi) "Limpar pagamentos simulados" else "Voltar aos dados de exemplo",
+                        "Voltar aos dados de exemplo",
                         style = CondoTypography.caption1, color = CondoTheme.colors.secondaryText,
                     )
                 }

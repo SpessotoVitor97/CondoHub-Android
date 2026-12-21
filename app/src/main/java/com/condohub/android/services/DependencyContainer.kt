@@ -21,7 +21,7 @@ class DependencyContainer private constructor(
     internal val usesApi = backend != null
     val demoSessionStore = DemoSessionStore(clock)
     private val mockUserRepository = MockUserRepository(demoSessionStore)
-    private val apiPayments = backend?.let { ApiPaymentRepository(it.api, clock, it.session::user) }
+    private val apiPayments = backend?.let { ApiPaymentRepository(it.api, it.session::user) }
     private val apiUsers = backend?.let { ApiUserRepository(it.api, it.session) }
     val userRepository: UserRepository = apiUsers ?: mockUserRepository
     val apartmentRepository: ApartmentRepository =
@@ -58,16 +58,12 @@ class DependencyContainer private constructor(
 
     init {
         backend?.session?.onInvalidated = {
-            apiPayments?.clearSimulations()
             authService.clearAuthentication()
         }
     }
 
     fun resetDemoSession() {
-        if (apiPayments != null) {
-            apiPayments.clearSimulations()
-            return
-        }
+        if (usesApi) return
         demoSessionStore.reset()
         val user = demoSessionStore.state.value.currentUser
         mockUserRepository.restoreDemoUser(user)

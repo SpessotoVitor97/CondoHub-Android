@@ -79,20 +79,11 @@ internal class ApiDeliveryRepository(
 
 internal class ApiPaymentRepository(
     private val api: CondoApi,
-    private val clock: Clock,
     private val currentUser: () -> User,
 ) : PaymentRepository {
-    private data class Simulation(val method: PaymentMethod, val time: Instant)
-    private val simulations = mutableMapOf<Pair<UUID, UUID>, Simulation>()
+    override suspend fun getPayments() = api.list("payments", JsonObject::toPayment)
+    override suspend fun getPayment(id: UUID) = api.record("payments/$id", map = JsonObject::toPayment)
 
-    override suspend fun getPayments(): List<Payment> {
-        val user = currentUser()
-        return api.list("payments", JsonObject::toPayment).map { simulated(user, it) }
-    }
-    override suspend fun getPayment(id: UUID): Payment {
-        val user = currentUser()
-        return simulated(user, api.record("payments/$id", map = JsonObject::toPayment))
-    }
     override suspend fun createPayment(payment: Payment) = api.record("payments", "POST", buildJsonObject {
         putUnit(currentUser())
         put("referenceMonth", payment.referenceMonth)
@@ -103,27 +94,11 @@ internal class ApiPaymentRepository(
         putNullable("paymentMethod", payment.paymentMethod?.wireValue)
     }, map = JsonObject::toPayment)
 
-    override suspend fun processPayment(id: UUID, method: PaymentMethod): Payment {
-        val user = currentUser()
-        val payment = api.record("payments/$id", map = JsonObject::toPayment)
-        if (payment.status != PaymentStatus.PENDING && payment.status != PaymentStatus.OVERDUE) {
-            throw AppError.Validation("Este pagamento não está em aberto.")
-        }
-        synchronized(simulations) {
-            simulations[user.id to id] = Simulation(method, clock.instant())
-        }
-        return simulated(user, payment)
-    }
+    override suspend fun processPayment(id: UUID, method: PaymentMethod): Payment =
+        throw AppError.Validation("O provedor de pagamentos ainda não está disponível.")
+
     override suspend fun getOutstandingBalance() = PaymentsUseCase().getOutstandingBalance(getPayments())
     override suspend fun getPaymentHistory() = getPayments().filter { it.status == PaymentStatus.PAID }.sortedByDescending { it.paidDate }
-
-    fun clearSimulations() = synchronized(simulations) { simulations.clear() }
-
-    private fun simulated(user: User, payment: Payment): Payment {
-        if (payment.status != PaymentStatus.PENDING && payment.status != PaymentStatus.OVERDUE) return payment
-        val simulation = synchronized(simulations) { simulations[user.id to payment.id] } ?: return payment
-        return payment.copy(status = PaymentStatus.PAID, paidDate = simulation.time, paymentMethod = simulation.method)
-    }
 }
 
 internal class ApiReservationRepository(

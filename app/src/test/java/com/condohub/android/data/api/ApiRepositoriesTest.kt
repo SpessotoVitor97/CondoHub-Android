@@ -86,18 +86,16 @@ class ApiRepositoriesTest {
     }
 
     @Test
-    fun checkoutUsesTheLivePaymentButNeverWritesToTheApi() = runBlocking {
-        val repository = ApiPaymentRepository(api, clock) { resident }
+    fun checkoutIsUnavailableAndLeavesTheLivePaymentUnchanged() = runBlocking {
+        val repository = ApiPaymentRepository(api) { resident }
         val item = """{"id":"$id","referenceMonth":"2026-12","amount":580.5,"dueDate":"2026-12-24T00:00:00Z","status":"pending"}"""
+        assertTrue(runCatching { repository.processPayment(id, PaymentMethod.PIX) }.exceptionOrNull() is AppError.Validation)
+        assertEquals(0, server.requestCount)
         reply(item)
-        assertEquals(PaymentStatus.PAID, repository.processPayment(id, PaymentMethod.PIX).status)
+        assertEquals(PaymentStatus.PENDING, repository.getPayment(id).status)
         val get = server.takeRequest()
         assertEquals("GET", get.method)
         assertEquals("/api/v1/payments/$id", get.path)
-        assertEquals(1, server.requestCount)
-        reply("[$item]")
-        assertEquals(0.0, repository.getOutstandingBalance(), 0.0)
-        repository.clearSimulations()
         reply("[$item]")
         assertEquals(580.5, repository.getOutstandingBalance(), 0.0)
     }

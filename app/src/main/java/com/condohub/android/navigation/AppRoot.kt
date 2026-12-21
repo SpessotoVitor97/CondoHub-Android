@@ -178,7 +178,9 @@ private fun ColumnScope.MainNavigation(dependencies: DependencyContainer, user: 
             CommunityScreen(dependencies.communityRepository, dependencies.apartmentRepository, user)
         }
         composable(AppRoute.PAYMENTS.path) {
-            val model = remember(dependencies) { PaymentsViewModel(dependencies.paymentRepository, dependencies.paymentsUseCase) }
+            val model = remember(dependencies) {
+                PaymentsViewModel(dependencies.paymentRepository, dependencies.paymentsUseCase, isDemo = !dependencies.usesApi)
+            }
             PaymentsScreen(model) { controller.popBackStack() }
         }
         composable(AppRoute.DOCUMENTS.path) { DocumentsScreen(dependencies.documentRepository) { controller.popBackStack() } }

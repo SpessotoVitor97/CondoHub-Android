@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="payments_demo">Demonstração: nenhum pagamento será processado de verdade.</string>
+    <string name="payments_provider_unavailable">O provedor de pagamentos ainda não está disponível.</string>
     <string name="payments_pending_count">Pendentes: %1$d</string>
     <string name="payments_overdue_count">Atrasados: %1$d</string>
     <string name="payments_pending">Pendentes</string>
