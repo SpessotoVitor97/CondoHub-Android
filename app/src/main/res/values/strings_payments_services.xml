@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="payments_demo">Demonstração: nenhum pagamento será processado de verdade.</string>
+    <string name="payments_pending_count">Pendentes: %1$d</string>
+    <string name="payments_overdue_count">Atrasados: %1$d</string>
+    <string name="payments_pending">Pendentes</string>
+    <string name="payments_overdue">Atrasados</string>
+    <string name="payments_history_tab">Histórico</string>
+    <string name="payments_empty">Nenhum pagamento</string>
+    <string name="payments_receipt">Pagamento simulado</string>
+    <string name="payments_receipt_demo">O status foi atualizado nesta demonstração. Nenhuma cobrança foi realizada.</string>
+    <string name="payments_simulate">Simular pagamento</string>
+    <string name="payments_paid_at">Pago em</string>
+
+    <string name="services_intro">Acesse seus serviços sem sair de casa.</string>
+    <string name="services_help">Precisa de ajuda?</string>
+    <string name="services_help_contact">Fale com a portaria</string>
+    <string name="services_everyday">Para o dia a dia</string>
+    <string name="services_quick_access">Acesso rápido aos seus serviços</string>
+    <string name="services_visitors">Acessos e convites</string>
+    <string name="services_deliveries">Acompanhe entregas</string>
+    <string name="services_maintenance">Reparos e pedidos</string>
+    <string name="services_payments">Taxas e faturas</string>
+    <string name="services_reservations">Áreas comuns</string>
+    <string name="services_documents">Regras e atas</string>
+    <string name="services_emergency">Telefones úteis</string>
+    <string name="services_concierge">Atendimento 24h</string>
+
+    <string name="community_post_title">Nova publicação</string>
+    <string name="community_post_prompt">O que você quer compartilhar?</string>
+    <string name="community_publish">Publicar</string>
+    <string name="community_empty_hint">Compartilhe a primeira publicação com seus vizinhos.</string>
+    <string name="community_report_confirm">Deseja denunciar a publicação “%1$s”?</string>
+    <string name="community_reported">Denunciado</string>
+
+    <string name="documents_search">Buscar documentos</string>
+    <string name="documents_all">Todos</string>
+    <string name="documents_no_matches">Tente outro termo ou categoria.</string>
+    <string name="documents_uploaded">Enviado em</string>
+    <string name="documents_file_type">Tipo</string>
+    <string name="documents_size">Tamanho</string>
+
+    <string name="concierge_contact">Contato</string>
+    <string name="concierge_information">Informações</string>
+    <string name="concierge_call_description">Fale diretamente com a portaria</string>
+    <string name="concierge_message">Enviar mensagem</string>
+    <string name="concierge_message_description">Envie uma mensagem para a equipe</string>
+    <string name="concierge_access">Solicitar acesso</string>
+    <string name="concierge_access_description">Autorize a entrada de visitantes</string>
+    <string name="concierge_report_description">Comunique situações de emergência</string>
+    <string name="concierge_name">Portaria CondoHub</string>
+    <string name="concierge_call">Ligar</string>
+    <string name="concierge_phone_number">(11) 1234-5678</string>
+    <string name="concierge_whatsapp">WhatsApp</string>
+    <string name="concierge_whatsapp_number">(11) 98765-4321</string>
+    <string name="concierge_email_address">portaria@condohub.com</string>
+    <string name="concierge_location">Localização</string>
+    <string name="concierge_entrance">Entrada Principal - Torre A</string>
+
+    <string name="emergency_prompt">Toque para chamar rapidamente</string>
+    <string name="emergency_security">Segurança</string>
+    <string name="emergency_confirm">Confirmar chamada</string>
+    <string name="emergency_confirm_contact">Deseja abrir o telefone para: %1$s?</string>
+    <string name="emergency_call">Chamar</string>
+    <string name="emergency_dialer_unavailable">Nenhum aplicativo de telefone está disponível neste dispositivo.</string>
+</resources>
