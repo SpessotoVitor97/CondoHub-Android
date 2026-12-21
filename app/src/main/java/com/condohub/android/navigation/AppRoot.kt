@@ -46,12 +46,14 @@ import com.condohub.android.design.CondoTypography
 import com.condohub.android.design.CornerRadius
 import com.condohub.android.design.IconBadge
 import com.condohub.android.design.Spacing
+import com.condohub.android.features.authentication.AuthenticationScreen
 import com.condohub.android.features.community.CommunityScreen
 import com.condohub.android.features.concierge.ConciergeScreen
 import com.condohub.android.features.documents.DocumentsScreen
 import com.condohub.android.features.emergency.EmergencyScreen
 import com.condohub.android.features.payments.PaymentsScreen
 import com.condohub.android.features.payments.PaymentsViewModel
+import com.condohub.android.features.profile.ProfileScreen
 import com.condohub.android.features.services.ServicesScreen
 import com.condohub.android.services.DependencyContainer
 
@@ -84,11 +86,11 @@ enum class MainTab(val route: AppRoute, val icon: ImageVector) {
 @Composable
 fun AppRoot(dependencies: DependencyContainer) {
     val auth by dependencies.authService.state.collectAsStateWithLifecycle()
-    CondoHubShell(isAuthenticated = auth.isAuthenticated, dependencies = dependencies)
+    CondoHubShell(dependencies, isAuthenticated = auth.isAuthenticated)
 }
 
 @Composable
-internal fun CondoHubShell(isAuthenticated: Boolean, dependencies: DependencyContainer) {
+internal fun CondoHubShell(dependencies: DependencyContainer, isAuthenticated: Boolean) {
     AppPageBackground {
         Column(Modifier.fillMaxSize().safeDrawingPadding()) {
             if (isAuthenticated) {
@@ -96,7 +98,7 @@ internal fun CondoHubShell(isAuthenticated: Boolean, dependencies: DependencyCon
             } else {
                 val controller = rememberNavController()
                 NavHost(controller, startDestination = AppRoute.AUTHENTICATION.path, Modifier.fillMaxSize()) {
-                    composable(AppRoute.AUTHENTICATION.path) { PlaceholderScreen(AppRoute.AUTHENTICATION) }
+                    composable(AppRoute.AUTHENTICATION.path) { AuthenticationScreen(dependencies) }
                 }
             }
         }
@@ -138,6 +140,7 @@ private fun ColumnScope.MainNavigation(dependencies: DependencyContainer) {
                     AppRoute.DOCUMENTS -> DocumentsScreen(dependencies.documentRepository, onBack)
                     AppRoute.CONCIERGE -> ConciergeScreen(onBack)
                     AppRoute.EMERGENCY -> EmergencyScreen(onBack)
+                    AppRoute.PROFILE -> ProfileScreen(dependencies)
                     else -> PlaceholderScreen(route, onBack.takeUnless { MainTab.entries.any { tab -> tab.route == route } })
                 }
             }
