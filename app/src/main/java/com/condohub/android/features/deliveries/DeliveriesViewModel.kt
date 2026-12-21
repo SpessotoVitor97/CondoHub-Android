@@ -27,6 +27,7 @@ data class DeliveriesUiState(
 class DeliveriesViewModel(
     private val deliveryRepository: DeliveryRepository,
     private val deliveriesUseCase: DeliveriesUseCase,
+    private val canMarkPickup: Boolean,
 ) : ViewModel() {
     private val mutableState = MutableStateFlow(DeliveriesUiState())
     val state = mutableState.asStateFlow()
@@ -52,10 +53,12 @@ class DeliveriesViewModel(
         }
     }
 
+    fun canMarkAsPickedUp(delivery: Delivery) = canMarkPickup && delivery.status == DeliveryStatus.READY_FOR_PICKUP
+
     suspend fun markAsPickedUp(delivery: Delivery) {
         val current = state.value
         if (current.isMarkingPickedUp ||
-            current.deliveries.none { it.id == delivery.id && it.status == DeliveryStatus.READY_FOR_PICKUP }
+            current.deliveries.none { it.id == delivery.id && canMarkAsPickedUp(it) }
         ) return
         mutableState.update { it.copy(isMarkingPickedUp = true, error = null) }
         try {

@@ -63,7 +63,7 @@ internal class ApiDeliveryRepository(
     override suspend fun createDelivery(delivery: Delivery): Delivery =
         throw AppError.Validation("Somente a portaria pode registrar encomendas com os dados do destinatário.")
     override suspend fun markAsPickedUp(id: UUID): Delivery {
-        if (currentUser().role == UserRole.RESIDENT) {
+        if (currentUser().role != UserRole.STAFF) {
             throw AppError.Data("A portaria deve confirmar a retirada da encomenda.")
         }
         return api.record("deliveries/$id", "PATCH", buildJsonObject {

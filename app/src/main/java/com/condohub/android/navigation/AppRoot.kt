@@ -52,6 +52,7 @@ import com.condohub.android.design.IconBadge
 import com.condohub.android.design.LoadingView
 import com.condohub.android.design.Spacing
 import com.condohub.android.domain.User
+import com.condohub.android.domain.UserRole
 import com.condohub.android.features.authentication.AuthenticationScreen
 import com.condohub.android.features.community.CommunityScreen
 import com.condohub.android.features.concierge.ConciergeScreen
@@ -146,7 +147,7 @@ private fun ColumnScope.MainNavigation(dependencies: DependencyContainer, user: 
                     HomeQuickAction.VISITORS -> VisitorsDestination(dependencies, close)
                     HomeQuickAction.RESERVATIONS -> ReservationsDestination(dependencies, close)
                     HomeQuickAction.MAINTENANCE -> MaintenanceDestination(dependencies, close)
-                    HomeQuickAction.DELIVERIES -> DeliveriesDestination(dependencies, close)
+                    HomeQuickAction.DELIVERIES -> DeliveriesDestination(dependencies, user?.role, close)
                 }
             }
         }
@@ -158,7 +159,7 @@ private fun ColumnScope.MainNavigation(dependencies: DependencyContainer, user: 
         }
         composable(AppRoute.PROFILE.path) { ProfileScreen(dependencies) }
         composable(AppRoute.VISITORS.path) { VisitorsDestination(dependencies) { controller.popBackStack() } }
-        composable(AppRoute.DELIVERIES.path) { DeliveriesDestination(dependencies) { controller.popBackStack() } }
+        composable(AppRoute.DELIVERIES.path) { DeliveriesDestination(dependencies, user?.role) { controller.popBackStack() } }
         composable(AppRoute.RESERVATIONS.path) { ReservationsDestination(dependencies) }
         composable(AppRoute.MAINTENANCE.path) { MaintenanceDestination(dependencies) { controller.popBackStack() } }
         composable(AppRoute.SERVICES.path) {
@@ -220,9 +221,9 @@ private fun VisitorsDestination(dependencies: DependencyContainer, onClose: () -
 }
 
 @Composable
-private fun DeliveriesDestination(dependencies: DependencyContainer, onClose: () -> Unit) {
-    DeliveriesScreen(viewModel {
-        DeliveriesViewModel(dependencies.deliveryRepository, dependencies.deliveriesUseCase)
+private fun DeliveriesDestination(dependencies: DependencyContainer, role: UserRole?, onClose: () -> Unit) {
+    DeliveriesScreen(viewModel(key = "deliveries-${role?.wireValue}") {
+        DeliveriesViewModel(dependencies.deliveryRepository, dependencies.deliveriesUseCase, canMarkPickup = role == UserRole.STAFF)
     }, onClose)
 }
 

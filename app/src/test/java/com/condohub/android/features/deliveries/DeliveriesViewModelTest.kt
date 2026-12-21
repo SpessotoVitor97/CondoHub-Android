@@ -118,7 +118,23 @@ class DeliveriesViewModelTest {
         assertNull(model.state.value.selectedDelivery)
     }
 
-    private fun model(repository: DeliveryRepository) = DeliveriesViewModel(repository, DeliveriesUseCase(clock.zone))
+    @Test fun residentCanSeeReadyParcelButCannotMarkItPickedUp() = runTest {
+        val ready = delivery(-60, DeliveryStatus.READY_FOR_PICKUP)
+        val repository = object : DeliveryRepository by demo {
+            override suspend fun getDeliveries() = listOf(ready)
+            override suspend fun markAsPickedUp(id: UUID): Delivery = error("Unexpected pickup")
+        }
+        val model = DeliveriesViewModel(repository, DeliveriesUseCase(clock.zone), canMarkPickup = false)
+        model.loadDeliveries()
+
+        assertFalse(model.canMarkAsPickedUp(ready))
+        model.markAsPickedUp(ready)
+        assertEquals(listOf(ready), model.filteredDeliveries())
+        assertNull(model.state.value.error)
+    }
+
+    private fun model(repository: DeliveryRepository) =
+        DeliveriesViewModel(repository, DeliveriesUseCase(clock.zone), canMarkPickup = true)
 
     private fun delivery(offset: Long, status: DeliveryStatus) = Delivery(
         company = "Correios", trackingNumber = "BR1234", receivedAt = now.plusSeconds(offset), status = status,

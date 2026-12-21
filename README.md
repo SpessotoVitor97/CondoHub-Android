@@ -17,7 +17,7 @@ On first launch, sign in with the resident demo account from the backend README.
 
 The app reads its home, visitors, deliveries, reservations, maintenance, payments, documents, notifications, community, profile and apartment data from the API. Resident writes are supported for visitors, reservations, maintenance, community posts, and reading announcements and notifications. Profile apartment data includes household members, pets and vehicles. Reservation availability checks only the records visible to the signed-in account; this API does not expose building-wide availability to residents.
 
-Accounts are provisioned by condominium administrators; the Android app has no public sign-up. Delivery pickup requires a staff or administrator account. Payments are read-only in the live app until the backend supports starting a payment provider checkout. Concierge actions, push delivery, and document download remain placeholders; emergency calling stays device-local. The API's administrative screens and messages have no equivalent in the Android baseline.
+Accounts are provisioned by condominium administrators; the Android app has no public sign-up. Only concierge staff can mark a parcel as picked up in the app; residents can view its status. Payments are read-only in the live app until the backend supports starting a payment provider checkout. Concierge actions, push delivery, and document download remain placeholders; emergency calling stays device-local. The API's administrative screens and messages have no equivalent in the Android baseline.
 
 ## Foundation entry points
 
