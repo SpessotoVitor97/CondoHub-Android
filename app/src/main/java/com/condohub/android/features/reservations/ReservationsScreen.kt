@@ -21,6 +21,7 @@ import com.condohub.android.features.shared.*
 import com.condohub.android.util.Formatter
 import kotlinx.coroutines.launch
 import java.time.LocalDate
+import java.time.ZoneId
 
 @Composable
 internal fun ReservationsScreen(model: ReservationsViewModel, loadApartments: (suspend (String) -> List<Apartment>)?, onBack: (() -> Unit)? = null) {
@@ -191,7 +192,7 @@ private fun AddReservationScreen(
                         epochDay = LocalDate.of(year, month + 1, date).toEpochDay()
                         saveError = null
                     }, day.year, day.monthValue - 1, day.dayOfMonth).apply {
-                        datePicker.minDate = model.today.atStartOfDay(model.zone).toInstant().toEpochMilli()
+                        datePicker.minDate = model.today.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
                     }.show()
                 }, Modifier.fillMaxWidth(), enabled = !saving) { Text(formatDay) }
             }
