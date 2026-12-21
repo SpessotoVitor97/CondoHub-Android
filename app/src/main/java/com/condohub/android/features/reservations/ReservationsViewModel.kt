@@ -25,6 +25,12 @@ internal class ReservationsViewModel(
     fun endTimes(area: ReservationArea, start: String) =
         startTimes(area).filter { it > start } + area.openingHours.substringAfter(" - ")
 
+    suspend fun bookedSlots(area: ReservationArea, day: LocalDate) =
+        repository.getBookedSlots(area, day.atStartOfDay(clock.zone).toInstant(), clock.zone)
+
+    fun isAvailable(slots: List<ReservationBookedSlot>, area: ReservationArea, day: LocalDate, start: String, end: String) =
+        day >= today && ReservationSchedule.isSlotAvailable(slots, area, day.atStartOfDay(clock.zone).toInstant(), start, end, clock)
+
     suspend fun isAvailable(area: ReservationArea, day: LocalDate, start: String, end: String): Boolean =
         day >= today && start in startTimes(area) && end in endTimes(area, start) &&
             repository.checkAvailability(area, day.atStartOfDay(clock.zone).toInstant(), start, end)

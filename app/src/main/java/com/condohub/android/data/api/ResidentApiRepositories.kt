@@ -8,6 +8,7 @@ import kotlinx.serialization.json.put
 import java.security.SecureRandom
 import java.time.Clock
 import java.time.Instant
+import java.time.ZoneId
 import java.util.UUID
 
 internal class ApiVisitorRepository(
@@ -130,8 +131,15 @@ internal class ApiReservationRepository(
     }
     override suspend fun cancelReservation(id: UUID) = api.change("reservations/$id", "PATCH", statusBody("cancelled"))
     override suspend fun getUpcomingReservations() = ReservationSchedule.upcoming(getReservations(), clock.instant(), clock.zone)
+    override suspend fun getBookedSlots(area: ReservationArea, date: Instant, zone: ZoneId): List<ReservationBookedSlot> {
+        val day = date.atZone(zone).toLocalDate()
+        return api.reservationAvailability("area=${area.wireValue}&date=$day") {
+            ReservationBookedSlot(it.string("startTime"), it.string("endTime"))
+        }?.distinct()?.sortedBy { it.startTime } ?: super.getBookedSlots(area, date, zone)
+    }
+
     override suspend fun checkAvailability(area: ReservationArea, date: Instant, startTime: String, endTime: String) =
-        ReservationSchedule.isAvailable(getReservations(), area, date, startTime, endTime, clock)
+        ReservationSchedule.isSlotAvailable(getBookedSlots(area, date, clock.zone), area, date, startTime, endTime, clock)
 }
 
 internal class ApiMaintenanceRepository(

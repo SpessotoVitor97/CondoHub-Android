@@ -7,7 +7,9 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import okhttp3.Call
 import okhttp3.Callback
 import okhttp3.ConnectionPool
@@ -63,11 +65,22 @@ internal class CondoApi(
         request(path, method, body)
     }
 
+    suspend fun <T> reservationAvailability(query: String, map: (JsonObject) -> T): List<T>? {
+        val response = request("reservations/availability?$query", allowLegacyAvailability = true) ?: return null
+        return decode {
+            val slots = if (response is JsonArray) response else with(response.jsonObject) {
+                (get("bookedSlots") ?: get("slots"))?.jsonArray ?: JsonArray(emptyList())
+            }
+            slots.map { map(it.jsonObject) }
+        }
+    }
+
     private suspend fun request(
         path: String,
         method: String = "GET",
         body: JsonObject? = null,
         authenticated: Boolean = true,
+        allowLegacyAvailability: Boolean = false,
     ): JsonElement? {
         val url = base?.resolve("${origin}/api/v1/$path") ?: throw AppError.Network("Endereço da API não configurado.")
         val bearer = if (authenticated) token() ?: throw AppError.Authentication("Sessão ausente.") else null
@@ -77,6 +90,7 @@ internal class CondoApi(
         if (bearer != null) request.header("Authorization", "Bearer $bearer")
 
         val (status, payload) = send(request.build())
+        if (allowLegacyAvailability && (status == 404 || (status == 400 && isLegacyReservationItemError(payload)))) return null
         return when (status) {
             204 -> null
             in 200..299 -> decode { Json.parseToJsonElement(payload) }
@@ -92,6 +106,13 @@ internal class CondoApi(
             else -> throw AppError.Network("Servidor indisponível (HTTP $status).")
         }
     }
+
+    private fun isLegacyReservationItemError(payload: String) = runCatching {
+        val details = Json.parseToJsonElement(payload).jsonObject["details"]?.jsonArray
+        val detail = details?.singleOrNull()?.jsonObject
+        detail?.get("path")?.jsonArray?.isEmpty() == true &&
+            detail["message"]?.jsonPrimitive?.content == "Invalid UUID"
+    }.getOrDefault(false)
 
     private suspend fun send(request: Request): Pair<Int, String> = suspendCancellableCoroutine { continuation ->
         val call = (if (request.method == "GET") readHttp else http).newCall(request)

@@ -86,6 +86,36 @@ class ApiRepositoriesTest {
     }
 
     @Test
+    fun anonymizedAvailabilityBlocksOverlapsAndAcceptsTheIosAndApiShapes() = runBlocking {
+        val repository = ApiReservationRepository(api, clock) { resident }
+        val date = Instant.parse("2026-12-23T03:00:00Z")
+        reply("""{"bookedSlots":[{"startTime":"10:00","endTime":"11:00"}]}""")
+        assertFalse(repository.checkAvailability(ReservationArea.BBQ_AREA, date, "10:00", "11:00"))
+        assertEquals("/api/v1/reservations/availability?area=bbq_area&date=2026-12-23", server.takeRequest().path)
+        reply("""[{"startTime":"10:00","endTime":"11:00"}]""")
+        assertTrue(repository.checkAvailability(ReservationArea.BBQ_AREA, date, "11:00", "12:00"))
+    }
+
+    @Test
+    fun availabilityFallsBackOnlyWhenTheRouteIsMissing() = runBlocking {
+        val repository = ApiReservationRepository(api, clock) { resident }
+        val date = Instant.parse("2026-12-23T03:00:00Z")
+        val own = """{"id":"$id","area":"bbq_area","date":"2026-12-23","startTime":"10:00","endTime":"11:00","status":"pending","reservationCode":"API-1","fee":100}"""
+        reply("{}", 404)
+        reply("[$own]")
+        assertFalse(repository.checkAvailability(ReservationArea.BBQ_AREA, date, "10:00", "11:00"))
+        assertEquals("/api/v1/reservations/availability?area=bbq_area&date=2026-12-23", server.takeRequest().path)
+        assertEquals("/api/v1/reservations?limit=100&offset=0", server.takeRequest().path)
+        reply("""{"error":"Invalid request","details":[{"path":[],"message":"Invalid UUID"}]}""", 400)
+        reply("[]")
+        assertTrue(repository.checkAvailability(ReservationArea.BBQ_AREA, date, "10:00", "11:00"))
+        reply("""{"error":"Invalid request","details":[{"path":["area"],"message":"Invalid area"}]}""", 400)
+        assertTrue(runCatching {
+            repository.checkAvailability(ReservationArea.BBQ_AREA, date, "10:00", "11:00")
+        }.exceptionOrNull() is AppError.Validation)
+    }
+
+    @Test
     fun checkoutIsUnavailableAndLeavesTheLivePaymentUnchanged() = runBlocking {
         val repository = ApiPaymentRepository(api) { resident }
         val item = """{"id":"$id","referenceMonth":"2026-12","amount":580.5,"dueDate":"2026-12-24T00:00:00Z","status":"pending"}"""

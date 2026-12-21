@@ -151,14 +151,14 @@ private fun AddReservationScreen(model: ReservationsViewModel, initialDay: Local
     var savedCode by rememberSaveable { mutableStateOf<String?>(null) }
     var savedStatus by rememberSaveable { mutableStateOf<ReservationStatus?>(null) }
     var saveError by remember { mutableStateOf<AppError?>(null) }
-    val availability = key(area, day, actualStart, actualEnd) {
-        val result by produceState<Result<Boolean>?>(null, model) {
-            value = featureResult("Não foi possível consultar a disponibilidade.") {
-                model.isAvailable(area, day, actualStart, actualEnd)
-            }
+    val bookedSlots = key(area, day) {
+        val result by produceState<Result<List<ReservationBookedSlot>>?>(null, model) {
+            value = featureResult("Não foi possível consultar os horários ocupados.") { model.bookedSlots(area, day) }
         }
         result
     }
+    val slots = bookedSlots?.getOrNull().orEmpty()
+    val available = bookedSlots?.isSuccess == true && model.isAvailable(slots, area, day, actualStart, actualEnd)
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val formatter = Formatter.shared
@@ -201,14 +201,20 @@ private fun AddReservationScreen(model: ReservationsViewModel, initialDay: Local
                 }
             }
             Card(Modifier.fillMaxWidth()) {
-                val error = availability?.appError()
+                val error = bookedSlots?.appError()
                 when {
-                    availability == null -> Text("Verificando disponibilidade…")
+                    bookedSlots == null -> Text("Verificando disponibilidade…")
                     error != null -> Text(error.message.orEmpty(), color = CondoTheme.colors.error)
-                    availability.getOrNull() == true && saveError == null -> StatusBadge("Horário disponível", StatusColor.SUCCESS)
+                    available && saveError == null -> StatusBadge("Horário disponível", StatusColor.SUCCESS)
                     else -> {
                         StatusBadge("Horário indisponível", StatusColor.ERROR)
                         Text("Escolha outro horário ou outra data.")
+                    }
+                }
+                if (slots.isNotEmpty()) {
+                    Text("Horários ocupados nesta data", style = CondoTypography.caption1)
+                    slots.forEach {
+                        Text("${it.startTime} – ${it.endTime} · Ocupado", style = CondoTypography.caption1)
                     }
                 }
                 Spacer(Modifier.height(Spacing.sm))
@@ -230,7 +236,7 @@ private fun AddReservationScreen(model: ReservationsViewModel, initialDay: Local
                     saveError = result.appError()
                     saving = false
                 }
-            }, enabled = availability?.getOrNull() == true && saveError == null, isLoading = saving)
+            }, enabled = available && saveError == null, isLoading = saving)
         }
     }
 }
