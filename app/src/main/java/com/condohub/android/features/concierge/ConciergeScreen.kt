@@ -41,10 +41,22 @@ fun ConciergeScreen(onBack: () -> Unit) {
                 val labels = ConciergeCategory.entries.map { stringResource(it.label) }
                 FilterTabs(ConciergeCategory.entries, category, { category = it }, { labels[it.ordinal] },
                     Modifier.testTag("concierge.categories"))
-                ConciergeCard(Icons.Filled.Call, R.string.call_concierge, R.string.concierge_call_description)
-                ConciergeCard(Icons.AutoMirrored.Filled.Message, R.string.concierge_message, R.string.concierge_message_description)
-                ConciergeCard(Icons.Filled.PersonAdd, R.string.concierge_access, R.string.concierge_access_description)
-                ConciergeCard(Icons.Filled.Warning, R.string.report_problem, R.string.concierge_report_description)
+                category.services().forEach { service ->
+                    when (service) {
+                        ConciergeService.CALL ->
+                            ConciergeCard(Icons.Filled.Call, R.string.call_concierge, R.string.concierge_call_description)
+                        ConciergeService.MESSAGE ->
+                            ConciergeCard(Icons.AutoMirrored.Filled.Message, R.string.concierge_message, R.string.concierge_message_description)
+                        ConciergeService.ACCESS ->
+                            ConciergeCard(Icons.Filled.PersonAdd, R.string.concierge_access, R.string.concierge_access_description)
+                        ConciergeService.REPORT ->
+                            ConciergeCard(
+                                Icons.Filled.Warning, R.string.report_problem,
+                                if (category == ConciergeCategory.MAINTENANCE) R.string.concierge_maintenance_description
+                                else R.string.concierge_report_description,
+                            )
+                    }
+                }
             }
             ConciergeTab.CONTACT -> {
                 ConciergeCard(Icons.Filled.Person, R.string.concierge_name, R.string.services_concierge)
@@ -72,7 +84,16 @@ private fun ConciergeCard(icon: ImageVector, @StringRes title: Int, @StringRes s
 
 private enum class ConciergeTab { SERVICES, CONTACT }
 
-private enum class ConciergeCategory(@StringRes val label: Int) {
+internal enum class ConciergeService { CALL, MESSAGE, ACCESS, REPORT }
+
+internal enum class ConciergeCategory(@StringRes val label: Int) {
     GENERAL(R.string.general), MAINTENANCE(R.string.maintenance),
-    EMERGENCY(R.string.emergency), INFORMATION(R.string.concierge_information),
+    EMERGENCY(R.string.emergency), INFORMATION(R.string.concierge_information);
+
+    fun services(): List<ConciergeService> = when (this) {
+        GENERAL -> ConciergeService.entries
+        MAINTENANCE -> listOf(ConciergeService.REPORT)
+        EMERGENCY -> listOf(ConciergeService.CALL, ConciergeService.REPORT)
+        INFORMATION -> listOf(ConciergeService.CALL, ConciergeService.MESSAGE)
+    }
 }

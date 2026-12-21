@@ -48,6 +48,7 @@
     <string name="concierge_access">Solicitar acesso</string>
     <string name="concierge_access_description">Autorize a entrada de visitantes</string>
     <string name="concierge_report_description">Comunique situações de emergência</string>
+    <string name="concierge_maintenance_description">Comunique problemas que precisam de manutenção</string>
     <string name="concierge_name">Portaria CondoHub</string>
     <string name="concierge_call">Ligar</string>
     <string name="concierge_phone_number">(11) 1234-5678</string>
