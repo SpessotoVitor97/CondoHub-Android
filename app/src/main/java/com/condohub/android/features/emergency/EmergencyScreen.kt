@@ -97,8 +97,8 @@ fun EmergencyScreen(onBack: () -> Unit) {
 }
 
 private enum class EmergencyContact(@StringRes val label: Int, val number: String, val icon: ImageVector) {
-    CONCIERGE(R.string.concierge, "5511999999999", Icons.Filled.Notifications),
-    SECURITY(R.string.emergency_security, "5511999999998", Icons.Filled.Security),
+    CONCIERGE(R.string.concierge, "+5511999999999", Icons.Filled.Notifications),
+    SECURITY(R.string.emergency_security, "+5511999999998", Icons.Filled.Security),
     FIRE_DEPARTMENT(R.string.call_fire_department, "193", Icons.Filled.LocalFireDepartment),
     POLICE(R.string.call_police, "190", Icons.Filled.LocalPolice),
     AMBULANCE(R.string.call_ambulance, "192", Icons.Filled.MedicalServices),
