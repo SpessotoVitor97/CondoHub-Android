@@ -3,9 +3,11 @@ package com.condohub.android.navigation
 import androidx.annotation.StringRes
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.CalendarToday
@@ -32,6 +34,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -44,9 +47,14 @@ import com.condohub.android.design.CondoTheme
 import com.condohub.android.design.CondoTypography
 import com.condohub.android.design.CornerRadius
 import com.condohub.android.design.IconBadge
+import com.condohub.android.design.SecondaryButton
 import com.condohub.android.design.Spacing
 import com.condohub.android.features.authentication.AuthenticationScreen
+import com.condohub.android.features.deliveries.DeliveriesScreen
+import com.condohub.android.features.deliveries.DeliveriesViewModel
 import com.condohub.android.features.profile.ProfileScreen
+import com.condohub.android.features.visitors.VisitorsScreen
+import com.condohub.android.features.visitors.VisitorsViewModel
 import com.condohub.android.services.DependencyContainer
 
 enum class AppRoute(val path: String, @StringRes val title: Int) {
@@ -105,16 +113,32 @@ private fun ColumnScope.MainNavigation(dependencies: DependencyContainer) {
     val selected = MainTab.entries.firstOrNull { it.route.path == currentRoute }
     NavHost(controller, startDestination = AppRoute.HOME.path, Modifier.weight(1f)) {
         AppRoute.entries.filterNot { it == AppRoute.AUTHENTICATION }.forEach { route ->
-            composable(route.path) {
-                if (route == AppRoute.PROFILE) {
-                    ProfileScreen(dependencies)
-                } else {
-                    PlaceholderScreen(
-                        route,
-                        onBack = if (MainTab.entries.any { it.route == route }) null else {
-                            { controller.popBackStack(); Unit }
-                        },
-                    )
+            composable(route.path) { entry ->
+                val onBack: () -> Unit = { controller.popBackStack() }
+                when (route) {
+                    AppRoute.PROFILE -> ProfileScreen(dependencies)
+                    AppRoute.VISITORS -> {
+                        val viewModel = viewModel<VisitorsViewModel>(viewModelStoreOwner = entry) {
+                            VisitorsViewModel(dependencies.visitorRepository, dependencies.visitorsUseCase,
+                                dependencies.demoSessionStore.clock)
+                        }
+                        VisitorsScreen(viewModel, onBack)
+                    }
+                    AppRoute.DELIVERIES -> {
+                        val viewModel = viewModel<DeliveriesViewModel>(viewModelStoreOwner = entry) {
+                            DeliveriesViewModel(dependencies.deliveryRepository, dependencies.deliveriesUseCase)
+                        }
+                        DeliveriesScreen(viewModel, onBack)
+                    }
+                    AppRoute.SERVICES -> PlaceholderScreen(route) {
+                        SecondaryButton(stringResource(AppRoute.VISITORS.title),
+                            { controller.navigate(AppRoute.VISITORS.path) })
+                        SecondaryButton(stringResource(AppRoute.DELIVERIES.title),
+                            { controller.navigate(AppRoute.DELIVERIES.path) })
+                    }
+                    else -> PlaceholderScreen(route, onBack = onBack.takeUnless {
+                        MainTab.entries.any { it.route == route }
+                    })
                 }
             }
         }
@@ -170,11 +194,14 @@ fun MainTabBar(selected: MainTab, onSelected: (MainTab) -> Unit, modifier: Modif
 }
 
 @Composable
-private fun PlaceholderScreen(route: AppRoute, onBack: (() -> Unit)? = null) {
+private fun PlaceholderScreen(
+    route: AppRoute, onBack: (() -> Unit)? = null, actions: @Composable ColumnScope.() -> Unit = {},
+) {
     val title = stringResource(route.title)
     val icon = MainTab.entries.find { it.route == route }?.icon ?: Icons.Filled.Home
     Column(
-        Modifier.fillMaxSize().padding(horizontal = Spacing.page, vertical = Spacing.lg).testTag("screen.${route.path}"),
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+            .padding(horizontal = Spacing.page, vertical = Spacing.lg).testTag("screen.${route.path}"),
         verticalArrangement = Arrangement.spacedBy(Spacing.lg),
     ) {
         if (onBack != null) {
@@ -191,5 +218,6 @@ private fun PlaceholderScreen(route: AppRoute, onBack: (() -> Unit)? = null) {
                     style = CondoTypography.callout)
             }
         }
+        actions()
     }
 }
