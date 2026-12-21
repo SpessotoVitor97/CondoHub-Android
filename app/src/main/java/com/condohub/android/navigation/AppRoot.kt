@@ -49,8 +49,10 @@ import com.condohub.android.design.CornerRadius
 import com.condohub.android.design.IconBadge
 import com.condohub.android.design.SecondaryButton
 import com.condohub.android.design.Spacing
+import com.condohub.android.features.authentication.AuthenticationScreen
 import com.condohub.android.features.deliveries.DeliveriesScreen
 import com.condohub.android.features.deliveries.DeliveriesViewModel
+import com.condohub.android.features.profile.ProfileScreen
 import com.condohub.android.features.visitors.VisitorsScreen
 import com.condohub.android.features.visitors.VisitorsViewModel
 import com.condohub.android.services.DependencyContainer
@@ -84,11 +86,11 @@ enum class MainTab(val route: AppRoute, val icon: ImageVector) {
 @Composable
 fun AppRoot(dependencies: DependencyContainer) {
     val auth by dependencies.authService.state.collectAsStateWithLifecycle()
-    CondoHubShell(isAuthenticated = auth.isAuthenticated, dependencies = dependencies)
+    CondoHubShell(dependencies, isAuthenticated = auth.isAuthenticated)
 }
 
 @Composable
-internal fun CondoHubShell(isAuthenticated: Boolean, dependencies: DependencyContainer) {
+internal fun CondoHubShell(dependencies: DependencyContainer, isAuthenticated: Boolean) {
     AppPageBackground {
         Column(Modifier.fillMaxSize().safeDrawingPadding()) {
             if (isAuthenticated) {
@@ -96,7 +98,7 @@ internal fun CondoHubShell(isAuthenticated: Boolean, dependencies: DependencyCon
             } else {
                 val controller = rememberNavController()
                 NavHost(controller, startDestination = AppRoute.AUTHENTICATION.path, Modifier.fillMaxSize()) {
-                    composable(AppRoute.AUTHENTICATION.path) { PlaceholderScreen(AppRoute.AUTHENTICATION) }
+                    composable(AppRoute.AUTHENTICATION.path) { AuthenticationScreen(dependencies) }
                 }
             }
         }
@@ -114,6 +116,7 @@ private fun ColumnScope.MainNavigation(dependencies: DependencyContainer) {
             composable(route.path) { entry ->
                 val onBack: () -> Unit = { controller.popBackStack() }
                 when (route) {
+                    AppRoute.PROFILE -> ProfileScreen(dependencies)
                     AppRoute.VISITORS -> {
                         val viewModel = viewModel<VisitorsViewModel>(viewModelStoreOwner = entry) {
                             VisitorsViewModel(dependencies.visitorRepository, dependencies.visitorsUseCase,
