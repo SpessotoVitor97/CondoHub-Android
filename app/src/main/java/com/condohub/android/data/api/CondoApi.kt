@@ -1,6 +1,7 @@
 package com.condohub.android.data.api
 
 import com.condohub.android.domain.AppError
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -113,6 +114,8 @@ internal class CondoApi(
 
     private inline fun <T> decode(block: () -> T): T = try {
         block()
+    } catch (cancelled: CancellationException) {
+        throw cancelled
     } catch (_: IllegalArgumentException) {
         throw AppError.Data("Resposta inválida do servidor.")
     } catch (_: IllegalStateException) {

@@ -1,6 +1,7 @@
 package com.condohub.android.data.api
 
 import com.condohub.android.domain.*
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
@@ -145,6 +146,19 @@ class ApiRepositoriesTest {
         assertTrue(invalidated)
         assertNull(storage.read())
         assertNull(restarted.token())
+    }
+
+    @Test
+    fun cancellationDuringStartupValidationPreservesTheSavedSession() = runBlocking {
+        val storage = MemoryStorage()
+        val session = ApiSession(storage, clock)
+        session.save("saved-token", 3600, Json.parseToJsonElement(profile).jsonObject)
+        val cancelled = CancellationException("Startup was interrupted")
+        val interruptedApi = CondoApi(server.url("/").toString(), { throw cancelled })
+        val users = ApiUserRepository(interruptedApi, session)
+
+        assertSame(cancelled, runCatching { users.restoreSession() }.exceptionOrNull())
+        assertEquals("saved-token", storage.read()?.token)
     }
 
     @Test
