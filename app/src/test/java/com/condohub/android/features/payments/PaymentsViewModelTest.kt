@@ -23,7 +23,7 @@ import java.util.UUID
 class PaymentsViewModelTest {
     private val clock = Clock.fixed(Instant.parse("2026-06-12T15:00:00Z"), ZoneOffset.UTC)
     private val repository = MockPaymentRepository(DemoSessionStore(clock))
-    private fun viewModel(source: PaymentRepository = repository) = PaymentsViewModel(source, PaymentsUseCase())
+    private fun viewModel(source: PaymentRepository = repository) = PaymentsViewModel(source, PaymentsUseCase(), isDemo = true)
 
     @Test fun loadsPaymentsAndFiltersByStatusWithOutstandingBalance() = runTest {
         val pastDue = Payment(referenceMonth = "Maio de 2026", amount = 500.0,
@@ -54,6 +54,16 @@ class PaymentsViewModelTest {
         assertTrue(viewModel.state.value.visiblePayments.contains(cancelled))
         assertEquals(initial.payments.filter { it.status in listOf(PaymentStatus.PAID, PaymentStatus.CANCELLED) }
             .sortedByDescending { it.paidDate ?: it.dueDate }, viewModel.state.value.visiblePayments)
+    }
+
+    @Test fun livePaymentStaysPendingWhenNoProviderIsAvailable() = runTest {
+        val viewModel = PaymentsViewModel(repository, PaymentsUseCase(), isDemo = false)
+        viewModel.loadPayments()
+        val payment = viewModel.state.value.visiblePayments.first()
+        assertFalse(viewModel.canProcessPayment(payment))
+        viewModel.processPayment(payment.id, PaymentMethod.PIX)
+        assertEquals(payment, viewModel.state.value.visiblePayments.first())
+        assertNull(viewModel.state.value.receipt)
     }
 
     @Test fun acceptedPaymentMovesToHistoryAndProducesReceipt() = runTest {

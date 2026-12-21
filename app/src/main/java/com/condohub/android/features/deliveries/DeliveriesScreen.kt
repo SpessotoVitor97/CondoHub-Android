@@ -63,7 +63,7 @@ fun DeliveriesScreen(viewModel: DeliveriesViewModel, onBack: () -> Unit) {
                         ) {
                             items(deliveries, key = { it.id }) { delivery ->
                                 DeliveryRow(delivery, { viewModel.selectDelivery(delivery) },
-                                    { pickUp(delivery) }, state.isMarkingPickedUp)
+                                    { pickUp(delivery) }, state.isMarkingPickedUp, viewModel.canMarkAsPickedUp(delivery))
                             }
                         }
                     }
@@ -74,13 +74,14 @@ fun DeliveriesScreen(viewModel: DeliveriesViewModel, onBack: () -> Unit) {
 
     state.selectedDelivery?.let { delivery ->
         DeliveryDetailSheet(delivery, viewModel.statusMessage(delivery), state.isMarkingPickedUp, state.error, viewModel::clearError,
+            canPickUp = viewModel.canMarkAsPickedUp(delivery),
             onDismiss = { viewModel.dismissDeliveryDetail(); viewModel.clearError() },
             onPickUp = { pickUp(delivery) })
     }
 }
 
 @Composable
-private fun DeliveryRow(delivery: Delivery, onSelect: () -> Unit, onPickUp: () -> Unit, busy: Boolean) {
+private fun DeliveryRow(delivery: Delivery, onSelect: () -> Unit, onPickUp: () -> Unit, busy: Boolean, canPickUp: Boolean) {
     Card(Modifier.fillMaxWidth(), padding = 0.dp) {
         Row(
             Modifier.fillMaxWidth().clickable(onClick = onSelect).padding(Spacing.md),
@@ -96,7 +97,7 @@ private fun DeliveryRow(delivery: Delivery, onSelect: () -> Unit, onPickUp: () -
             }
             StatusBadge(delivery.status.displayName, delivery.status.badgeColor)
         }
-        if (delivery.status == DeliveryStatus.READY_FOR_PICKUP) {
+        if (canPickUp) {
             TextButton(onPickUp, Modifier.align(Alignment.End).padding(end = Spacing.sm), enabled = !busy) {
                 Text("Retirar")
             }
@@ -108,7 +109,7 @@ private fun DeliveryRow(delivery: Delivery, onSelect: () -> Unit, onPickUp: () -
 @Composable
 private fun DeliveryDetailSheet(
     delivery: Delivery, statusMessage: String, busy: Boolean, error: AppError?, clearError: () -> Unit,
-    onDismiss: () -> Unit, onPickUp: () -> Unit,
+    canPickUp: Boolean, onDismiss: () -> Unit, onPickUp: () -> Unit,
 ) {
     ModalBottomSheet(onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = CondoTheme.colors.background) {
@@ -130,7 +131,7 @@ private fun DeliveryDetailSheet(
                     delivery.pickupAt?.let { FeatureDetailRow("Retirado em", Formatter.shared.formatDateTime(it)) }
                 }
             }
-            if (delivery.status == DeliveryStatus.READY_FOR_PICKUP) {
+            if (canPickUp) {
                 PrimaryButton("Marcar como retirado", onPickUp, isLoading = busy)
             }
             SecondaryButton("Fechar", onDismiss, Modifier.testTag("feature.close"))

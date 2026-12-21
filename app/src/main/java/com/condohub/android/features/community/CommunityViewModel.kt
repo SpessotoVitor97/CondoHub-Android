@@ -1,6 +1,7 @@
 package com.condohub.android.features.community
 
 import com.condohub.android.domain.ApartmentRepository
+import com.condohub.android.domain.Apartment
 import com.condohub.android.domain.AppError
 import com.condohub.android.domain.CommunityCategory
 import com.condohub.android.domain.CommunityPost
@@ -45,17 +46,18 @@ internal class CommunityViewModel(
         }
     }
 
-    suspend fun publish(user: User, title: String, draft: String, apartmentLabel: String): Boolean {
+    suspend fun publish(user: User, title: String, draft: String, apartmentLabel: String, selectedApartment: Apartment? = null): Boolean {
         if (state.value.isRefreshing || state.value.actionInProgress || draft.isBlank()) return false
         mutableState.update { it.copy(actionInProgress = true, publishError = null) }
         return try {
-            val apartment = user.apartmentId?.let { apartmentRepository.getApartment(it) }
+            val apartment = selectedApartment ?: user.apartmentId?.let { apartmentRepository.getApartment(it) }
             val post = repository.createPost(
                 CommunityPost(
                     title = title, body = draft.trim(), category = CommunityCategory.GENERAL,
                     authorName = user.name,
-                    authorApartment = apartment?.let { "$apartmentLabel ${it.number}" }.orEmpty(),
+                    authorApartment = selectedApartment?.number ?: apartment?.let { "$apartmentLabel ${it.number}" }.orEmpty(),
                     createdAt = clock.instant(),
+                    apartmentId = selectedApartment?.id,
                 ),
             )
             mutableState.update { it.copy(posts = listOf(post) + it.posts.filterNot { item -> item.id == post.id }) }

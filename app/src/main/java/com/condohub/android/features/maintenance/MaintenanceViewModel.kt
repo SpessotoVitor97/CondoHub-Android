@@ -1,6 +1,7 @@
 package com.condohub.android.features.maintenance
 
 import androidx.lifecycle.ViewModel
+import java.util.UUID
 import com.condohub.android.domain.*
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -28,11 +29,12 @@ internal class MaintenanceViewModel(
         title: String,
         description: String,
         priority: MaintenancePriority,
+        apartmentId: UUID? = null,
     ): MaintenanceRequest = mutations.withLock {
         if (title.isBlank() || description.isBlank()) {
             throw AppError.Validation("Informe o título e a descrição.")
         }
-        if (!canCreate(requests())) {
+        if (!canCreate(requests().filter { apartmentId == null || it.apartmentId == apartmentId })) {
             throw AppError.Validation("Você já tem 3 solicitações ativas.")
         }
         repository.createMaintenanceRequest(MaintenanceRequest(
@@ -42,6 +44,7 @@ internal class MaintenanceViewModel(
             priority = priority,
             createdAt = clock.instant(),
             status = MaintenanceStatus.REPORTED,
+            apartmentId = apartmentId,
         ))
     }
 

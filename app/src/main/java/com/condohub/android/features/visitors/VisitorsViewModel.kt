@@ -67,7 +67,9 @@ class VisitorsViewModel(
 
     suspend fun addVisitor(visitor: Visitor): Visitor? {
         clearError()
-        if (!canAddNewVisitor()) {
+        val targetVisitors = visitor.apartmentId?.let { id -> state.value.visitors.filter { it.apartmentId == id } }
+            ?: state.value.visitors
+        if (!visitorsUseCase.canAddNewVisitor(targetVisitors)) {
             showVisitorLimit()
             return null
         }
@@ -116,8 +118,8 @@ class VisitorsViewModel(
     fun selectTab(tab: VisitorTab) = mutableState.update { it.copy(selectedTab = tab) }
     fun selectVisitor(visitor: Visitor) = mutableState.update { it.copy(selectedVisitor = visitor, error = null) }
     fun dismissVisitorDetail() = mutableState.update { it.copy(selectedVisitor = null) }
-    fun openAddVisitor() {
-        if (canAddNewVisitor()) {
+    fun openAddVisitor(requiresApartmentSelection: Boolean = false) {
+        if (requiresApartmentSelection || canAddNewVisitor()) {
             mutableState.update { it.copy(showingAddVisitor = true, error = null) }
         } else {
             showVisitorLimit()

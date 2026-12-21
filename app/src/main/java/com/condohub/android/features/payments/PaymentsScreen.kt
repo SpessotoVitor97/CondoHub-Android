@@ -47,7 +47,10 @@ fun PaymentsScreen(viewModel: PaymentsViewModel, onBack: () -> Unit) {
             Text(stringResource(R.string.payments), style = CondoTypography.largeTitle)
         }
         item {
-            Text(stringResource(R.string.payments_demo), color = CondoTheme.colors.secondaryText)
+            Text(
+                stringResource(if (viewModel.isDemo) R.string.payments_demo else R.string.payments_provider_unavailable),
+                color = CondoTheme.colors.secondaryText,
+            )
         }
         when {
             state.isLoading -> item { LoadingView() }

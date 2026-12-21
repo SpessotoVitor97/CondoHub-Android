@@ -13,15 +13,11 @@
     <string name="retry">Tentar novamente</string>
     <string name="welcome">Bem-vindo</string>
     <string name="sign_in">Entrar</string>
-    <string name="sign_up">Criar conta</string>
+    <string name="admin_provisioned_accounts">Contas são criadas pela administração do condomínio. Entre em contato com a portaria ou síndico.</string>
     <string name="sign_out">Sair</string>
     <string name="email">E-mail</string>
     <string name="password">Senha</string>
-    <string name="confirm_password">Confirmar senha</string>
     <string name="forgot_password">Esqueci minha senha</string>
-    <string name="no_account">Não tem uma conta?</string>
-    <string name="has_account">Já tem uma conta?</string>
-    <string name="create_account">Criar conta</string>
     <string name="name">Nome</string>
     <string name="phone">Telefone</string>
     <string name="home">Início</string>

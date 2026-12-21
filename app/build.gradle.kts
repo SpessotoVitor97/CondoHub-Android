@@ -9,15 +9,28 @@ android {
     namespace = "com.condohub.android"
     compileSdk = 35
 
+    val apiBaseUrl = providers.gradleProperty("condohubApiBaseUrl").orNull
+    fun quotedUrl(url: String) = "\"" + url.replace("\\", "\\\\").replace("\"", "\\\"") + "\""
+
     defaultConfig {
         applicationId = "com.condohub.android"
         minSdk = 26
         targetSdk = 35
         versionCode = 1
         versionName = "0.1.0"
+        buildConfigField("String", "API_BASE_URL", quotedUrl(apiBaseUrl.orEmpty()))
     }
 
-    buildFeatures { compose = true }
+    buildTypes {
+        debug {
+            buildConfigField("String", "API_BASE_URL", quotedUrl(apiBaseUrl ?: "http://10.0.2.2:8080"))
+        }
+    }
+
+    buildFeatures {
+        compose = true
+        buildConfig = true
+    }
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -38,6 +51,8 @@ dependencies {
     implementation(libs.serialization.json)
     implementation(libs.coroutines.android)
     implementation(libs.biometric)
+    implementation("com.squareup.okhttp3:okhttp:4.12.0")
     testImplementation(libs.junit)
     testImplementation(libs.coroutines.test)
+    testImplementation("com.squareup.okhttp3:mockwebserver:4.12.0")
 }

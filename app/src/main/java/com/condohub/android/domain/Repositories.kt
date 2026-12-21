@@ -72,13 +72,14 @@ interface ReservationRepository {
     suspend fun createReservation(reservation: Reservation): Reservation
     suspend fun cancelReservation(id: UUID)
     suspend fun getUpcomingReservations(): List<Reservation>
+    suspend fun getBookedSlots(area: ReservationArea, date: Instant, zone: java.time.ZoneId): List<ReservationBookedSlot> =
+        ReservationSchedule.bookedSlots(getReservations(), area, date, zone)
     suspend fun checkAvailability(area: ReservationArea, date: Instant, startTime: String, endTime: String): Boolean
 }
 
 interface UserRepository {
     suspend fun getCurrentUser(): User
     suspend fun signIn(email: String, password: String): User
-    suspend fun signUp(name: String, email: String, phone: String, password: String): User
     suspend fun signOut()
     suspend fun updateProfile(user: User): User
     suspend fun enableFaceID(user: User): User

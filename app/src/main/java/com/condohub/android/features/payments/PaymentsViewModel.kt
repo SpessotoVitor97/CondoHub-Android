@@ -31,6 +31,7 @@ data class PaymentsUiState(
 class PaymentsViewModel(
     private val repository: PaymentRepository,
     private val useCase: PaymentsUseCase,
+    internal val isDemo: Boolean,
 ) {
     private val mutableState = MutableStateFlow(PaymentsUiState())
     val state = mutableState.asStateFlow()
@@ -52,7 +53,7 @@ class PaymentsViewModel(
         mutableState.update { summarize(it.copy(filter = filter), it.payments) }
     }
 
-    internal fun canProcessPayment(payment: Payment) = useCase.canProcessPayment(payment)
+    internal fun canProcessPayment(payment: Payment) = isDemo && useCase.canProcessPayment(payment)
 
     internal fun shouldShowPaymentMethods(checkoutRequested: Boolean, payment: Payment) =
         checkoutRequested && canProcessPayment(payment)

@@ -72,7 +72,9 @@ fun ProfileScreen(dependencies: DependencyContainer) {
         Text(stringResource(R.string.profile), style = CondoTypography.largeTitle)
         ProfileHeader(auth.currentUser)
         ApartmentCard(profile, onRetry = { refreshCount++ })
-        DemoSessionSection(enabled = !isSigningOut, onReset = { showResetConfirmation = true })
+        if (!dependencies.usesApi) {
+            DemoSessionSection(enabled = !isSigningOut, onReset = { showResetConfirmation = true })
+        }
         signOutError?.let { ErrorBanner(it, onDismiss = { signOutError = null }) }
         Button(
             onClick = {
@@ -200,7 +202,10 @@ private fun ProfileDetail(icon: ImageVector, value: String) {
 @Composable
 private fun DemoSessionSection(enabled: Boolean, onReset: () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
-        SectionHeader("Sessão de demonstração", subtitle = "Os dados ficam apenas neste dispositivo.")
+        SectionHeader(
+            "Sessão de demonstração",
+            subtitle = "Os dados ficam apenas neste dispositivo.",
+        )
         Card(Modifier.fillMaxWidth(), padding = 0.dp) {
             Row(
                 Modifier.fillMaxWidth().testTag("profile.resetDemo")
@@ -210,7 +215,10 @@ private fun DemoSessionSection(enabled: Boolean, onReset: () -> Unit) {
                 IconBadge(Icons.Default.RestartAlt, CondoTheme.colors.brandPrimary, size = 44.dp)
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
                     Text("Reiniciar demonstração", style = CondoTypography.headline)
-                    Text("Voltar aos dados de exemplo", style = CondoTypography.caption1, color = CondoTheme.colors.secondaryText)
+                    Text(
+                        "Voltar aos dados de exemplo",
+                        style = CondoTypography.caption1, color = CondoTheme.colors.secondaryText,
+                    )
                 }
                 Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = CondoTheme.colors.tertiaryText)
             }

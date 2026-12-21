@@ -27,6 +27,7 @@ data class DeliveriesUiState(
 class DeliveriesViewModel(
     private val deliveryRepository: DeliveryRepository,
     private val deliveriesUseCase: DeliveriesUseCase,
+    private val canMarkPickup: Boolean,
 ) : ViewModel() {
     private val mutableState = MutableStateFlow(DeliveriesUiState())
     val state = mutableState.asStateFlow()
@@ -46,16 +47,18 @@ class DeliveriesViewModel(
         } catch (error: CancellationException) {
             throw error
         } catch (error: Exception) {
-            mutableState.update { it.copy(error = AppError.Data("Não foi possível carregar as encomendas")) }
+            mutableState.update { it.copy(error = error as? AppError ?: AppError.Data("Não foi possível carregar as encomendas")) }
         } finally {
             mutableState.update { it.copy(isLoading = false) }
         }
     }
 
+    fun canMarkAsPickedUp(delivery: Delivery) = canMarkPickup && delivery.status == DeliveryStatus.READY_FOR_PICKUP
+
     suspend fun markAsPickedUp(delivery: Delivery) {
         val current = state.value
         if (current.isMarkingPickedUp ||
-            current.deliveries.none { it.id == delivery.id && it.status == DeliveryStatus.READY_FOR_PICKUP }
+            current.deliveries.none { it.id == delivery.id && canMarkAsPickedUp(it) }
         ) return
         mutableState.update { it.copy(isMarkingPickedUp = true, error = null) }
         try {

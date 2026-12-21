@@ -24,7 +24,7 @@ import java.time.LocalDate
 import java.time.ZoneId
 
 @Composable
-internal fun ReservationsScreen(model: ReservationsViewModel, onBack: (() -> Unit)? = null) {
+internal fun ReservationsScreen(model: ReservationsViewModel, loadApartments: (suspend () -> List<Apartment>)?, onBack: (() -> Unit)? = null) {
     var history by rememberSaveable { mutableStateOf(false) }
     var selectedId by rememberSaveable { mutableStateOf<String?>(null) }
     var adding by rememberSaveable { mutableStateOf(false) }
@@ -38,7 +38,7 @@ internal fun ReservationsScreen(model: ReservationsViewModel, onBack: (() -> Uni
 
     if (adding) {
         AddReservationScreen(
-            model, model.initialDay(reservations),
+            model, model.initialDay(reservations), loadApartments,
             onClose = { adding = false; version++ },
         )
     } else if (selected != null) {
@@ -137,7 +137,9 @@ private fun ReservationDetailScreen(
 }
 
 @Composable
-private fun AddReservationScreen(model: ReservationsViewModel, initialDay: LocalDate, onClose: () -> Unit) {
+private fun AddReservationScreen(
+    model: ReservationsViewModel, initialDay: LocalDate, loadApartments: (suspend () -> List<Apartment>)?, onClose: () -> Unit,
+) {
     var area by rememberSaveable { mutableStateOf(ReservationArea.PARTY_ROOM) }
     var epochDay by rememberSaveable { mutableLongStateOf(initialDay.toEpochDay()) }
     val day = LocalDate.ofEpochDay(epochDay)
@@ -148,37 +150,40 @@ private fun AddReservationScreen(model: ReservationsViewModel, initialDay: Local
     val ends = model.endTimes(area, actualStart)
     val actualEnd = end.takeIf { it in ends } ?: ends.first()
     var saving by remember { mutableStateOf(false) }
+    var apartment by remember { mutableStateOf<Apartment?>(null) }
     var savedCode by rememberSaveable { mutableStateOf<String?>(null) }
+    var savedStatus by rememberSaveable { mutableStateOf<ReservationStatus?>(null) }
     var saveError by remember { mutableStateOf<AppError?>(null) }
-    val availability = key(area, day, actualStart, actualEnd) {
-        val result by produceState<Result<Boolean>?>(null, model) {
-            value = featureResult("Não foi possível consultar a disponibilidade.") {
-                model.isAvailable(area, day, actualStart, actualEnd)
-            }
+    val bookedSlots = key(area, day) {
+        val result by produceState<Result<List<ReservationBookedSlot>>?>(null, model) {
+            value = featureResult("Não foi possível consultar os horários ocupados.") { model.bookedSlots(area, day) }
         }
         result
     }
+    val slots = bookedSlots?.getOrNull().orEmpty()
+    val available = bookedSlots?.isSuccess == true && model.isAvailable(slots, area, day, actualStart, actualEnd)
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val formatter = Formatter.shared
     val formatDay = formatter.formatDate(day.atStartOfDay(ZoneId.systemDefault()).toInstant())
     val code = savedCode
+    val status = savedStatus
     BackHandler(onBack = { if (!saving) onClose() })
-    if (code != null) {
-        FeaturePage("Reserva confirmada", "screen.reservations.confirmation", onClose) {
+    if (code != null && status != null) {
+        FeaturePage(status.resultTitle(), "screen.reservations.confirmation", onClose) {
             Card(Modifier.fillMaxWidth()) {
                 Column(verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
-                    StatusBadge("Confirmado", StatusColor.SUCCESS)
+                    StatusBadge(status.displayName, status.badgeColor())
                     Text(area.displayName, style = CondoTypography.title2)
                     Text("$formatDay · $actualStart–$actualEnd")
-                    FeatureField("Código demonstrativo", code)
-                    Text("Esta confirmação é apenas uma demonstração.", color = CondoTheme.colors.secondaryText)
+                    FeatureField("Código", code)
                 }
             }
             PrimaryButton("Concluir", onClose)
         }
     } else {
         FeaturePage("Nova reserva", "screen.reservations.create", { if (!saving) onClose() }) {
+            loadApartments?.let { StaffApartmentPicker(it, apartment, { apartment = it }, !saving) }
             FeaturePicker("Área", ReservationArea.entries, area, { area = it; saveError = null }, !saving) { it.displayName }
             Column {
                 Text("Data", style = CondoTypography.headline)
@@ -200,14 +205,20 @@ private fun AddReservationScreen(model: ReservationsViewModel, initialDay: Local
                 }
             }
             Card(Modifier.fillMaxWidth()) {
-                val error = availability?.appError()
+                val error = bookedSlots?.appError()
                 when {
-                    availability == null -> Text("Verificando disponibilidade…")
+                    bookedSlots == null -> Text("Verificando disponibilidade…")
                     error != null -> Text(error.message.orEmpty(), color = CondoTheme.colors.error)
-                    availability.getOrNull() == true && saveError == null -> StatusBadge("Horário disponível", StatusColor.SUCCESS)
+                    available && saveError == null -> StatusBadge("Horário disponível", StatusColor.SUCCESS)
                     else -> {
                         StatusBadge("Horário indisponível", StatusColor.ERROR)
                         Text("Escolha outro horário ou outra data.")
+                    }
+                }
+                if (slots.isNotEmpty()) {
+                    Text("Horários ocupados nesta data", style = CondoTypography.caption1)
+                    slots.forEach {
+                        Text("${it.startTime} – ${it.endTime} · Ocupado", style = CondoTypography.caption1)
                     }
                 }
                 Spacer(Modifier.height(Spacing.sm))
@@ -220,18 +231,28 @@ private fun AddReservationScreen(model: ReservationsViewModel, initialDay: Local
                 saving = true
                 scope.launch {
                     val result = featureResult("Não foi possível criar a reserva.") {
-                        model.create(area, day, actualStart, actualEnd)
+                        model.create(area, day, actualStart, actualEnd, apartment?.id)
                     }
-                    savedCode = result.getOrNull()?.reservationCode
+                    result.getOrNull()?.let {
+                        savedCode = it.reservationCode
+                        savedStatus = it.status
+                    }
                     saveError = result.appError()
                     saving = false
                 }
-            }, enabled = availability?.getOrNull() == true && saveError == null, isLoading = saving)
+            }, enabled = (loadApartments == null || apartment != null) && available && saveError == null, isLoading = saving)
         }
     }
 }
 
 private fun Reservation.timeRange() = "$startTime–$endTime"
+
+internal fun ReservationStatus.resultTitle() = when (this) {
+    ReservationStatus.PENDING -> "Reserva pendente"
+    ReservationStatus.CONFIRMED -> "Reserva confirmada"
+    ReservationStatus.CANCELLED -> "Reserva cancelada"
+    ReservationStatus.COMPLETED -> "Reserva concluída"
+}
 
 private fun ReservationStatus.badgeColor() = when (this) {
     ReservationStatus.PENDING -> StatusColor.WARNING

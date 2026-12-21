@@ -6,6 +6,7 @@ import com.condohub.android.data.MockReservationRepository
 import com.condohub.android.domain.*
 import com.condohub.android.features.maintenance.MaintenanceViewModel
 import com.condohub.android.features.reservations.ReservationsViewModel
+import com.condohub.android.features.reservations.resultTitle
 import kotlinx.coroutines.async
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.*
@@ -17,6 +18,11 @@ import java.time.ZoneOffset
 private val clock = Clock.fixed(Instant.parse("2026-09-10T12:00:00Z"), ZoneOffset.UTC)
 
 class ReservationsViewModelTest {
+    @Test fun bookingResultOnlyShowsConfirmedForConfirmedStatus() {
+        assertEquals("Reserva pendente", ReservationStatus.PENDING.resultTitle())
+        assertEquals("Reserva confirmada", ReservationStatus.CONFIRMED.resultTitle())
+    }
+
     private val model = ReservationsViewModel(
         MockReservationRepository(DemoSessionStore(clock)), ReservationsUseCase(clock), clock,
     )
