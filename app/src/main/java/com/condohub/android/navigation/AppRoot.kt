@@ -1,0 +1,189 @@
+package com.condohub.android.navigation
+
+import androidx.annotation.StringRes
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.CalendarToday
+import androidx.compose.material.icons.filled.GridView
+import androidx.compose.material.icons.filled.Groups
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.rememberNavController
+import com.condohub.android.R
+import com.condohub.android.design.AppPageBackground
+import com.condohub.android.design.Card
+import com.condohub.android.design.CondoTheme
+import com.condohub.android.design.CondoTypography
+import com.condohub.android.design.CornerRadius
+import com.condohub.android.design.IconBadge
+import com.condohub.android.design.Spacing
+import com.condohub.android.services.DependencyContainer
+
+enum class AppRoute(val path: String, @StringRes val title: Int) {
+    AUTHENTICATION("authentication", R.string.welcome),
+    HOME("home", R.string.home),
+    SERVICES("services", R.string.services),
+    RESERVATIONS("reservations", R.string.reservations),
+    COMMUNITY("community", R.string.community),
+    PROFILE("profile", R.string.profile),
+    VISITORS("visitors", R.string.visitors),
+    DELIVERIES("deliveries", R.string.deliveries),
+    MAINTENANCE("maintenance", R.string.maintenance),
+    PAYMENTS("payments", R.string.payments),
+    DOCUMENTS("documents", R.string.documents),
+    CONCIERGE("concierge", R.string.concierge),
+    EMERGENCY("emergency", R.string.emergency),
+    ANNOUNCEMENTS("announcements", R.string.announcements),
+    NOTIFICATIONS("notifications", R.string.notifications),
+}
+
+enum class MainTab(val route: AppRoute, val icon: ImageVector) {
+    HOME(AppRoute.HOME, Icons.Filled.Home),
+    SERVICES(AppRoute.SERVICES, Icons.Filled.GridView),
+    RESERVATIONS(AppRoute.RESERVATIONS, Icons.Filled.CalendarToday),
+    COMMUNITY(AppRoute.COMMUNITY, Icons.Filled.Groups),
+    PROFILE(AppRoute.PROFILE, Icons.Filled.Person),
+}
+
+@Composable
+fun AppRoot(dependencies: DependencyContainer) {
+    val auth by dependencies.authService.state.collectAsStateWithLifecycle()
+    CondoHubShell(isAuthenticated = auth.isAuthenticated)
+}
+
+@Composable
+internal fun CondoHubShell(isAuthenticated: Boolean) {
+    AppPageBackground {
+        Column(Modifier.fillMaxSize().safeDrawingPadding()) {
+            if (isAuthenticated) {
+                MainNavigation()
+            } else {
+                val controller = rememberNavController()
+                NavHost(controller, startDestination = AppRoute.AUTHENTICATION.path, Modifier.fillMaxSize()) {
+                    composable(AppRoute.AUTHENTICATION.path) { PlaceholderScreen(AppRoute.AUTHENTICATION) }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ColumnScope.MainNavigation() {
+    val controller = rememberNavController()
+    val backStack by controller.currentBackStackEntryAsState()
+    val currentRoute = backStack?.destination?.route
+    val selected = MainTab.entries.firstOrNull { it.route.path == currentRoute }
+    NavHost(controller, startDestination = AppRoute.HOME.path, Modifier.weight(1f)) {
+        AppRoute.entries.filterNot { it == AppRoute.AUTHENTICATION }.forEach { route ->
+            composable(route.path) {
+                PlaceholderScreen(
+                    route,
+                    onBack = if (MainTab.entries.any { it.route == route }) null else {
+                        { controller.popBackStack(); Unit }
+                    },
+                )
+            }
+        }
+    }
+    if (selected != null || currentRoute == null) {
+        MainTabBar(selected ?: MainTab.HOME, onSelected = { tab ->
+            controller.navigate(tab.route.path) {
+                popUpTo(controller.graph.findStartDestination().id) { saveState = true }
+                launchSingleTop = true
+                restoreState = true
+            }
+        })
+    }
+}
+
+@Composable
+fun MainTabBar(selected: MainTab, onSelected: (MainTab) -> Unit, modifier: Modifier = Modifier) {
+    Surface(
+        modifier.fillMaxWidth().padding(start = Spacing.page, end = Spacing.page, top = Spacing.sm, bottom = Spacing.xs)
+            .shadow(7.dp, RoundedCornerShape(25.dp)),
+        shape = RoundedCornerShape(25.dp),
+        color = CondoTheme.colors.cardBackground,
+        border = BorderStroke(1.dp, CondoTheme.colors.border),
+    ) {
+        Row(Modifier.selectableGroup().padding(Spacing.xs), horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+            MainTab.entries.forEach { tab ->
+                val active = selected == tab
+                val color = if (active) CondoTheme.colors.brandPrimary else CondoTheme.colors.secondaryText
+                Surface(
+                    Modifier.weight(1f).clip(RoundedCornerShape(CornerRadius.md))
+                        .testTag("tab.${tab.route.path}")
+                        .selectable(selected = active, role = Role.Tab, onClick = { onSelected(tab) }),
+                    color = if (active) CondoTheme.colors.brandPrimary.copy(alpha = 0.10f) else CondoTheme.colors.cardBackground,
+                ) {
+                    Column(
+                        Modifier.heightIn(min = 54.dp).padding(vertical = Spacing.xs),
+                        verticalArrangement = Arrangement.spacedBy(Spacing.xs, Alignment.CenterVertically),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Icon(tab.icon, contentDescription = null, Modifier.size(19.dp), tint = color)
+                        BoxWithConstraints {
+                            Text(
+                                stringResource(tab.route.title), color = color, maxLines = 1,
+                                overflow = TextOverflow.Ellipsis, fontSize = if (maxWidth < 54.dp) 8.5.sp else 10.sp,
+                                lineHeight = 12.sp, fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PlaceholderScreen(route: AppRoute, onBack: (() -> Unit)? = null) {
+    val title = stringResource(route.title)
+    val icon = MainTab.entries.find { it.route == route }?.icon ?: Icons.Filled.Home
+    Column(
+        Modifier.fillMaxSize().padding(horizontal = Spacing.page, vertical = Spacing.lg).testTag("screen.${route.path}"),
+        verticalArrangement = Arrangement.spacedBy(Spacing.lg),
+    ) {
+        if (onBack != null) {
+            IconButton(onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back)) }
+        }
+        Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+            Text(stringResource(R.string.app_name), style = CondoTypography.headline, color = CondoTheme.colors.brandPrimary)
+            Text(title, style = CondoTypography.largeTitle)
+        }
+        Card(Modifier.fillMaxWidth()) {
+            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.md), verticalAlignment = Alignment.CenterVertically) {
+                IconBadge(icon, CondoTheme.colors.brandPrimary)
+                Text(stringResource(R.string.placeholder_message), color = CondoTheme.colors.secondaryText,
+                    style = CondoTypography.callout)
+            }
+        }
+    }
+}

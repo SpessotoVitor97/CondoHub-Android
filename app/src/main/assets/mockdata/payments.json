@@ -1,0 +1,47 @@
+[
+  {
+    "id": "00000000-0000-0000-0000-000000000001",
+    "referenceMonth": "2024-09",
+    "amount": 1250.00,
+    "dueDate": "2024-09-10",
+    "paidDate": "2024-09-05",
+    "status": "paid",
+    "paymentMethod": "pix"
+  },
+  {
+    "id": "00000000-0000-0000-0000-000000000002",
+    "referenceMonth": "2024-10",
+    "amount": 1250.00,
+    "dueDate": "2024-10-10",
+    "paidDate": null,
+    "status": "pending",
+    "paymentMethod": null
+  },
+  {
+    "id": "00000000-0000-0000-0000-000000000003",
+    "referenceMonth": "2024-08",
+    "amount": 1250.00,
+    "dueDate": "2024-08-10",
+    "paidDate": null,
+    "status": "overdue",
+    "paymentMethod": null
+  },
+  {
+    "id": "00000000-0000-0000-0000-000000000004",
+    "referenceMonth": "2024-07",
+    "amount": 1250.00,
+    "dueDate": "2024-07-10",
+    "paidDate": "2024-07-08",
+    "status": "paid",
+    "paymentMethod": "credit_card"
+  },
+  {
+    "id": "00000000-0000-0000-0000-000000000005",
+    "referenceMonth": "2024-11",
+    "amount": 1250.00,
+    "dueDate": "2024-11-10",
+    "paidDate": null,
+    "status": "pending",
+    "paymentMethod": null
+  }
+]

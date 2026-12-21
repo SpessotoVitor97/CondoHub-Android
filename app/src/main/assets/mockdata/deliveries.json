@@ -1,0 +1,52 @@
+[
+  {
+    "id": "00000000-0000-0000-0000-000000000001",
+    "recipientName": "João Silva",
+    "packageType": "Package",
+    "deliveryDate": "2024-09-20T14:30:00",
+    "status": "pending",
+    "carrier": "Correios",
+    "trackingNumber": "BR123456789BR",
+    "notes": "Fragile package"
+  },
+  {
+    "id": "00000000-0000-0000-0000-000000000002",
+    "recipientName": "Maria Santos",
+    "packageType": "Document",
+    "deliveryDate": "2024-09-21T10:15:00",
+    "status": "delivered",
+    "carrier": "Sedex",
+    "trackingNumber": "BR987654321BR",
+    "notes": "Signed by recipient"
+  },
+  {
+    "id": "00000000-0000-0000-0000-000000000003",
+    "recipientName": "Carlos Oliveira",
+    "packageType": "Package",
+    "deliveryDate": "2024-09-22T09:45:00",
+    "status": "pending",
+    "carrier": "DHL",
+    "trackingNumber": "BR456789123BR",
+    "notes": "Large package"
+  },
+  {
+    "id": "00000000-0000-0000-0000-000000000004",
+    "recipientName": "Ana Costa",
+    "packageType": "Food",
+    "deliveryDate": "2024-09-19T16:00:00",
+    "status": "delivered",
+    "carrier": "iFood",
+    "trackingNumber": "IF789456123",
+    "notes": "Keep refrigerated"
+  },
+  {
+    "id": "00000000-0000-0000-0000-000000000005",
+    "recipientName": "Pedro Lima",
+    "packageType": "Package",
+    "deliveryDate": "2024-09-23T11:30:00",
+    "status": "pending",
+    "carrier": "Amazon",
+    "trackingNumber": "AMZ321654987",
+    "notes": "Electronics"
+  }
+]
