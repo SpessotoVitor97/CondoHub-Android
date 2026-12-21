@@ -45,6 +45,8 @@ import com.condohub.android.design.CondoTypography
 import com.condohub.android.design.CornerRadius
 import com.condohub.android.design.IconBadge
 import com.condohub.android.design.Spacing
+import com.condohub.android.features.authentication.AuthenticationScreen
+import com.condohub.android.features.profile.ProfileScreen
 import com.condohub.android.services.DependencyContainer
 
 enum class AppRoute(val path: String, @StringRes val title: Int) {
@@ -76,19 +78,19 @@ enum class MainTab(val route: AppRoute, val icon: ImageVector) {
 @Composable
 fun AppRoot(dependencies: DependencyContainer) {
     val auth by dependencies.authService.state.collectAsStateWithLifecycle()
-    CondoHubShell(isAuthenticated = auth.isAuthenticated)
+    CondoHubShell(dependencies, isAuthenticated = auth.isAuthenticated)
 }
 
 @Composable
-internal fun CondoHubShell(isAuthenticated: Boolean) {
+internal fun CondoHubShell(dependencies: DependencyContainer, isAuthenticated: Boolean) {
     AppPageBackground {
         Column(Modifier.fillMaxSize().safeDrawingPadding()) {
             if (isAuthenticated) {
-                MainNavigation()
+                MainNavigation(dependencies)
             } else {
                 val controller = rememberNavController()
                 NavHost(controller, startDestination = AppRoute.AUTHENTICATION.path, Modifier.fillMaxSize()) {
-                    composable(AppRoute.AUTHENTICATION.path) { PlaceholderScreen(AppRoute.AUTHENTICATION) }
+                    composable(AppRoute.AUTHENTICATION.path) { AuthenticationScreen(dependencies) }
                 }
             }
         }
@@ -96,7 +98,7 @@ internal fun CondoHubShell(isAuthenticated: Boolean) {
 }
 
 @Composable
-private fun ColumnScope.MainNavigation() {
+private fun ColumnScope.MainNavigation(dependencies: DependencyContainer) {
     val controller = rememberNavController()
     val backStack by controller.currentBackStackEntryAsState()
     val currentRoute = backStack?.destination?.route
@@ -104,12 +106,16 @@ private fun ColumnScope.MainNavigation() {
     NavHost(controller, startDestination = AppRoute.HOME.path, Modifier.weight(1f)) {
         AppRoute.entries.filterNot { it == AppRoute.AUTHENTICATION }.forEach { route ->
             composable(route.path) {
-                PlaceholderScreen(
-                    route,
-                    onBack = if (MainTab.entries.any { it.route == route }) null else {
-                        { controller.popBackStack(); Unit }
-                    },
-                )
+                if (route == AppRoute.PROFILE) {
+                    ProfileScreen(dependencies)
+                } else {
+                    PlaceholderScreen(
+                        route,
+                        onBack = if (MainTab.entries.any { it.route == route }) null else {
+                            { controller.popBackStack(); Unit }
+                        },
+                    )
+                }
             }
         }
     }
