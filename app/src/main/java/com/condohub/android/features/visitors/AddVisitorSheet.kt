@@ -23,9 +23,11 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import com.condohub.android.design.*
 import com.condohub.android.domain.AppError
+import com.condohub.android.domain.Apartment
 import com.condohub.android.domain.Visitor
 import com.condohub.android.domain.VisitorStatus
 import com.condohub.android.domain.VisitorType
+import com.condohub.android.features.shared.StaffApartmentPicker
 import com.condohub.android.util.Formatter
 import kotlinx.coroutines.launch
 import java.time.Clock
@@ -36,7 +38,8 @@ import java.time.temporal.ChronoUnit
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun AddVisitorSheet(
-    clock: Clock, error: AppError?, createdVisitor: Visitor?, onSave: suspend (Visitor) -> Unit, onDismiss: () -> Unit,
+    clock: Clock, error: AppError?, createdVisitor: Visitor?, loadApartments: (suspend () -> List<Apartment>)?,
+    onSave: suspend (Visitor) -> Unit, onDismiss: () -> Unit,
 ) {
     val scope = rememberCoroutineScope()
     var name by rememberSaveable { mutableStateOf("") }
@@ -47,6 +50,7 @@ internal fun AddVisitorSheet(
     var vehicle by rememberSaveable { mutableStateOf("") }
     var notes by rememberSaveable { mutableStateOf("") }
     var isSaving by remember { mutableStateOf(false) }
+    var apartment by remember { mutableStateOf<Apartment?>(null) }
     val arrival = Instant.ofEpochMilli(arrivalMillis)
     val visitorType = VisitorType.valueOf(visitorTypeName)
     val dismiss = { if (!isSaving) onDismiss() }
@@ -63,6 +67,7 @@ internal fun AddVisitorSheet(
                 verticalArrangement = Arrangement.spacedBy(Spacing.md),
             ) {
                 Text("Novo visitante", style = CondoTypography.title3)
+                loadApartments?.let { StaffApartmentPicker(it, apartment, { apartment = it }, !isSaving) }
                 OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth().testTag("visitor.name"),
                     label = { Text("Nome completo") }, singleLine = true,
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words))
@@ -83,7 +88,8 @@ internal fun AddVisitorSheet(
                 if (error != null) Text(error.message.orEmpty(), color = CondoTheme.colors.error)
                 PrimaryButton(
                     "Salvar", modifier = Modifier.testTag("visitor.save"),
-                    enabled = canSaveVisitor(name, phone, arrival, clock), isLoading = isSaving,
+                    enabled = (loadApartments == null || apartment != null) && canSaveVisitor(name, phone, arrival, clock),
+                    isLoading = isSaving,
                     onClick = {
                         if (!isSaving) {
                             isSaving = true
@@ -99,6 +105,7 @@ internal fun AddVisitorSheet(
                                         status = VisitorStatus.PENDING,
                                         visitorType = visitorType,
                                         notes = notes.trim().ifBlank { null },
+                                        apartmentId = apartment?.id,
                                     ))
                                 } finally {
                                     isSaving = false

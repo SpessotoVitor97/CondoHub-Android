@@ -53,6 +53,7 @@ import com.condohub.android.design.LoadingView
 import com.condohub.android.design.Spacing
 import com.condohub.android.domain.User
 import com.condohub.android.domain.UserRole
+import com.condohub.android.domain.Apartment
 import com.condohub.android.features.authentication.AuthenticationScreen
 import com.condohub.android.features.community.CommunityScreen
 import com.condohub.android.features.concierge.ConciergeScreen
@@ -136,6 +137,7 @@ private fun ColumnScope.MainNavigation(dependencies: DependencyContainer, user: 
     val backStack by controller.currentBackStackEntryAsState()
     val currentRoute = backStack?.destination?.route
     val selected = MainTab.entries.firstOrNull { it.route.path == currentRoute }
+    val loadApartments = remember(dependencies, user?.role) { dependencies.staffApartmentLoader(user?.role) }
     NavHost(controller, startDestination = AppRoute.HOME.path, Modifier.weight(1f)) {
         composable(AppRoute.HOME.path) {
             HomeScreen(
@@ -144,9 +146,9 @@ private fun ColumnScope.MainNavigation(dependencies: DependencyContainer, user: 
                 onNotifications = { controller.navigate(AppRoute.NOTIFICATIONS.path) { launchSingleTop = true } },
             ) { action, close ->
                 when (action) {
-                    HomeQuickAction.VISITORS -> VisitorsDestination(dependencies, close)
-                    HomeQuickAction.RESERVATIONS -> ReservationsDestination(dependencies, close)
-                    HomeQuickAction.MAINTENANCE -> MaintenanceDestination(dependencies, close)
+                    HomeQuickAction.VISITORS -> VisitorsDestination(dependencies, loadApartments, close)
+                    HomeQuickAction.RESERVATIONS -> ReservationsDestination(dependencies, loadApartments, close)
+                    HomeQuickAction.MAINTENANCE -> MaintenanceDestination(dependencies, loadApartments, close)
                     HomeQuickAction.DELIVERIES -> DeliveriesDestination(dependencies, user?.role, close)
                 }
             }
@@ -158,10 +160,10 @@ private fun ColumnScope.MainNavigation(dependencies: DependencyContainer, user: 
             )
         }
         composable(AppRoute.PROFILE.path) { ProfileScreen(dependencies) }
-        composable(AppRoute.VISITORS.path) { VisitorsDestination(dependencies) { controller.popBackStack() } }
+        composable(AppRoute.VISITORS.path) { VisitorsDestination(dependencies, loadApartments) { controller.popBackStack() } }
         composable(AppRoute.DELIVERIES.path) { DeliveriesDestination(dependencies, user?.role) { controller.popBackStack() } }
-        composable(AppRoute.RESERVATIONS.path) { ReservationsDestination(dependencies) }
-        composable(AppRoute.MAINTENANCE.path) { MaintenanceDestination(dependencies) { controller.popBackStack() } }
+        composable(AppRoute.RESERVATIONS.path) { ReservationsDestination(dependencies, loadApartments) }
+        composable(AppRoute.MAINTENANCE.path) { MaintenanceDestination(dependencies, loadApartments) { controller.popBackStack() } }
         composable(AppRoute.SERVICES.path) {
             ServicesScreen { destination ->
                 if (MainTab.entries.any { it.route == destination }) {
@@ -176,7 +178,7 @@ private fun ColumnScope.MainNavigation(dependencies: DependencyContainer, user: 
             }
         }
         composable(AppRoute.COMMUNITY.path) {
-            CommunityScreen(dependencies.communityRepository, dependencies.apartmentRepository, user)
+            CommunityScreen(dependencies.communityRepository, dependencies.apartmentRepository, user, loadApartments)
         }
         composable(AppRoute.PAYMENTS.path) {
             val model = remember(dependencies) {
@@ -214,10 +216,10 @@ private fun ColumnScope.MainNavigation(dependencies: DependencyContainer, user: 
 }
 
 @Composable
-private fun VisitorsDestination(dependencies: DependencyContainer, onClose: () -> Unit) {
+private fun VisitorsDestination(dependencies: DependencyContainer, loadApartments: (suspend () -> List<Apartment>)?, onClose: () -> Unit) {
     VisitorsScreen(viewModel {
         VisitorsViewModel(dependencies.visitorRepository, dependencies.visitorsUseCase, dependencies.clock)
-    }, onClose)
+    }, loadApartments, onClose)
 }
 
 @Composable
@@ -228,17 +230,17 @@ private fun DeliveriesDestination(dependencies: DependencyContainer, role: UserR
 }
 
 @Composable
-private fun ReservationsDestination(dependencies: DependencyContainer, onClose: (() -> Unit)? = null) {
+private fun ReservationsDestination(dependencies: DependencyContainer, loadApartments: (suspend () -> List<Apartment>)?, onClose: (() -> Unit)? = null) {
     ReservationsScreen(viewModel {
         ReservationsViewModel(dependencies.reservationRepository, dependencies.reservationsUseCase, dependencies.clock)
-    }, onClose)
+    }, loadApartments, onClose)
 }
 
 @Composable
-private fun MaintenanceDestination(dependencies: DependencyContainer, onClose: () -> Unit) {
+private fun MaintenanceDestination(dependencies: DependencyContainer, loadApartments: (suspend () -> List<Apartment>)?, onClose: () -> Unit) {
     MaintenanceScreen(viewModel {
         MaintenanceViewModel(dependencies.maintenanceRepository, dependencies.maintenanceUseCase, dependencies.clock)
-    }, onClose)
+    }, loadApartments, onClose)
 }
 
 @Composable

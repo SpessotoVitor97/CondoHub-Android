@@ -28,6 +28,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.condohub.android.design.*
 import com.condohub.android.domain.Visitor
+import com.condohub.android.domain.Apartment
 import com.condohub.android.domain.VisitorStatus
 import com.condohub.android.domain.VisitorType
 import com.condohub.android.features.FeatureAvatar
@@ -37,7 +38,7 @@ import com.condohub.android.util.Formatter
 import kotlinx.coroutines.launch
 
 @Composable
-fun VisitorsScreen(viewModel: VisitorsViewModel, onBack: () -> Unit) {
+fun VisitorsScreen(viewModel: VisitorsViewModel, loadApartments: (suspend () -> List<Apartment>)?, onBack: () -> Unit) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     val formatter = remember(viewModel) { Formatter(viewModel.clock) }
@@ -49,7 +50,7 @@ fun VisitorsScreen(viewModel: VisitorsViewModel, onBack: () -> Unit) {
     AppPageBackground(Modifier.testTag("screen.visitors")) {
         Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
             FeatureHeader("Visitantes", onBack) {
-                IconButton(viewModel::openAddVisitor, Modifier.testTag("visitors.add"), enabled = state.hasLoadedVisitors) {
+                IconButton({ viewModel.openAddVisitor(loadApartments != null) }, Modifier.testTag("visitors.add"), enabled = state.hasLoadedVisitors) {
                     Icon(Icons.Default.Add, contentDescription = "Novo visitante")
                 }
             }
@@ -85,7 +86,7 @@ fun VisitorsScreen(viewModel: VisitorsViewModel, onBack: () -> Unit) {
 
     state.selectedVisitor?.let { VisitorDetailSheet(it, formatter, viewModel::dismissVisitorDetail) }
     if (state.showingAddVisitor) {
-        AddVisitorSheet(viewModel.clock, error, state.createdVisitor, viewModel::addVisitor, viewModel::dismissAddVisitor)
+        AddVisitorSheet(viewModel.clock, error, state.createdVisitor, loadApartments, viewModel::addVisitor, viewModel::dismissAddVisitor)
     }
     if (state.showingDeleteAlert) {
         val visitor = checkNotNull(state.visitorToDelete)

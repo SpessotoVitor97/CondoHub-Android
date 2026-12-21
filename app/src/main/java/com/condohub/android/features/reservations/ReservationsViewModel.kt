@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import com.condohub.android.domain.*
 import java.time.Clock
 import java.time.LocalDate
+import java.util.UUID
 
 internal class ReservationsViewModel(
     private val repository: ReservationRepository,
@@ -35,7 +36,7 @@ internal class ReservationsViewModel(
         day >= today && start in startTimes(area) && end in endTimes(area, start) &&
             repository.checkAvailability(area, day.atStartOfDay(clock.zone).toInstant(), start, end)
 
-    suspend fun create(area: ReservationArea, day: LocalDate, start: String, end: String): Reservation {
+    suspend fun create(area: ReservationArea, day: LocalDate, start: String, end: String, apartmentId: UUID? = null): Reservation {
         if (!isAvailable(area, day, start, end)) {
             throw AppError.Validation("O horário selecionado não está disponível.")
         }
@@ -47,6 +48,7 @@ internal class ReservationsViewModel(
             status = ReservationStatus.CONFIRMED,
             reservationCode = "",
             fee = area.fee,
+            apartmentId = apartmentId,
         ))
     }
 

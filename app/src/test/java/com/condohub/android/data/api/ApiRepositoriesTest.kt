@@ -86,6 +86,27 @@ class ApiRepositoriesTest {
     }
 
     @Test
+    fun staffLoadsApartmentsAndSendsOnlyTheCurrentFormsSelection() = runBlocking {
+        val staff = resident.copy(role = UserRole.STAFF, apartmentId = null)
+        val apartments = ApiApartmentRepository(api) { staff }
+        val visitors = ApiVisitorRepository(api, clock) { staff }
+        val unit = """{"id":"$id","number":"302","building":"A","floor":3,"parkingSpaces":[],"householdMembers":[],"pets":[],"vehicles":[]}"""
+        val visitor = """{"id":"$id","name":"Julia","phone":"123","arrivalDate":"2026-12-22T09:00:00Z","expirationDate":"2026-12-22T18:00:00Z","accessCode":"ABC123","status":"pending","visitorType":"guest"}"""
+        reply("[$unit]")
+        val selected = apartments.getApartments().single()
+        assertEquals("/api/v1/apartments?limit=100&offset=0", server.takeRequest().path)
+        val draft = Json.parseToJsonElement(visitor).jsonObject.toVisitor()
+        assertTrue(runCatching { visitors.createVisitor(draft) }.exceptionOrNull() is AppError.Validation)
+        reply(visitor, 201)
+        visitors.createVisitor(draft.copy(apartmentId = selected.id))
+        val create = server.takeRequest()
+        assertEquals("POST", create.method)
+        assertEquals(selected.id, Json.parseToJsonElement(create.body.readUtf8()).jsonObject.id("apartmentId"))
+        assertTrue(runCatching { visitors.createVisitor(draft) }.exceptionOrNull() is AppError.Validation)
+        assertEquals(2, server.requestCount)
+    }
+
+    @Test
     fun anonymizedAvailabilityBlocksOverlapsAndAcceptsTheIosAndApiShapes() = runBlocking {
         val repository = ApiReservationRepository(api, clock) { resident }
         val date = Instant.parse("2026-12-23T03:00:00Z")

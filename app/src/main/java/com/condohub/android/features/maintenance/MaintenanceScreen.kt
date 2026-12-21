@@ -20,7 +20,7 @@ import com.condohub.android.util.Formatter
 import kotlinx.coroutines.launch
 
 @Composable
-internal fun MaintenanceScreen(model: MaintenanceViewModel, onBack: () -> Unit) {
+internal fun MaintenanceScreen(model: MaintenanceViewModel, loadApartments: (suspend () -> List<Apartment>)?, onBack: () -> Unit) {
     var history by rememberSaveable { mutableStateOf(false) }
     var selectedId by rememberSaveable { mutableStateOf<String?>(null) }
     var adding by rememberSaveable { mutableStateOf(false) }
@@ -31,7 +31,7 @@ internal fun MaintenanceScreen(model: MaintenanceViewModel, onBack: () -> Unit) 
     val requests = loaded?.getOrNull().orEmpty()
     val selected = requests.find { it.id.toString() == selectedId }
     if (adding) {
-        AddMaintenanceScreen(model, onClose = { adding = false }, onSaved = {
+        AddMaintenanceScreen(model, loadApartments, onClose = { adding = false }, onSaved = {
             adding = false
             history = false
             version++
@@ -45,7 +45,7 @@ internal fun MaintenanceScreen(model: MaintenanceViewModel, onBack: () -> Unit) 
         }
     } else {
         val visible = if (history) model.history(requests) else model.active(requests)
-        val canCreate = loaded?.isSuccess == true && model.canCreate(requests)
+        val canCreate = loaded?.isSuccess == true && (loadApartments != null || model.canCreate(requests))
         FeaturePage(stringResource(R.string.maintenance), "screen.maintenance", onBack, action = {
             IconButton({ adding = true }, enabled = canCreate) { Icon(Icons.Default.Add, "Nova solicitação") }
         }) {
@@ -130,16 +130,20 @@ private fun MaintenanceDetailScreen(
 }
 
 @Composable
-private fun AddMaintenanceScreen(model: MaintenanceViewModel, onClose: () -> Unit, onSaved: () -> Unit) {
+private fun AddMaintenanceScreen(
+    model: MaintenanceViewModel, loadApartments: (suspend () -> List<Apartment>)?, onClose: () -> Unit, onSaved: () -> Unit,
+) {
     var category by rememberSaveable { mutableStateOf(MaintenanceCategory.PLUMBING) }
     var priority by rememberSaveable { mutableStateOf(MaintenancePriority.MEDIUM) }
     var title by rememberSaveable { mutableStateOf("") }
     var description by rememberSaveable { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
+    var apartment by remember { mutableStateOf<Apartment?>(null) }
     var error by remember { mutableStateOf<AppError?>(null) }
     val scope = rememberCoroutineScope()
     BackHandler(onBack = { if (!busy) onClose() })
     FeaturePage("Nova solicitação", "screen.maintenance.create", { if (!busy) onClose() }) {
+        loadApartments?.let { StaffApartmentPicker(it, apartment, { apartment = it }, !busy) }
         FeaturePicker("Categoria", MaintenanceCategory.entries, category, { category = it }, !busy) { it.displayName }
         OutlinedTextField(title, { title = it }, Modifier.fillMaxWidth(), enabled = !busy, label = { Text("Título") }, singleLine = true)
         FeaturePicker("Prioridade", MaintenancePriority.entries, priority, { priority = it }, !busy) { it.displayName }
@@ -152,13 +156,13 @@ private fun AddMaintenanceScreen(model: MaintenanceViewModel, onClose: () -> Uni
             busy = true
             scope.launch {
                 val result = featureResult("Não foi possível criar a solicitação.") {
-                    model.create(category, title, description, priority)
+                    model.create(category, title, description, priority, apartment?.id)
                 }
                 error = result.appError()
                 busy = false
                 if (result.isSuccess) onSaved()
             }
-        }, enabled = title.isNotBlank() && description.isNotBlank(), isLoading = busy)
+        }, enabled = (loadApartments == null || apartment != null) && title.isNotBlank() && description.isNotBlank(), isLoading = busy)
     }
 }
 

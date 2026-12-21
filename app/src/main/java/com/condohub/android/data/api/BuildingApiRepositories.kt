@@ -10,6 +10,8 @@ internal class ApiApartmentRepository(
     private val api: CondoApi,
     private val currentUser: () -> User,
 ) : ApartmentRepository {
+    suspend fun getApartments() = api.list("apartments", JsonObject::toApartment)
+
     override suspend fun getApartment(id: UUID) = api.record("apartments/$id", map = JsonObject::toApartment)
 
     override suspend fun getApartmentByUser(userId: UUID): Apartment {
@@ -62,18 +64,15 @@ internal class ApiCommunityRepository(
     override suspend fun getPost(id: UUID) = api.record("community-posts/$id", map = JsonObject::toPost)
     override suspend fun createPost(post: CommunityPost): CommunityPost {
         val user = currentUser()
-        val apartment = if (user.role != UserRole.RESIDENT && user.apartmentId != null) {
-            api.record("apartments/${user.apartmentId}", map = JsonObject::toApartment)
-        } else null
         return api.record("community-posts", "POST", buildJsonObject {
-            putUnit(user)
+            putUnit(user, post.apartmentId)
             put("title", post.title)
             put("body", post.body)
             put("category", post.category.wireValue)
             putNullable("imageUrl", post.imageUrl)
-            if (apartment != null) {
+            if (user.role != UserRole.RESIDENT) {
                 put("authorName", user.name)
-                put("authorApartment", apartment.number)
+                put("authorApartment", post.authorApartment)
             }
         }, map = JsonObject::toPost)
     }

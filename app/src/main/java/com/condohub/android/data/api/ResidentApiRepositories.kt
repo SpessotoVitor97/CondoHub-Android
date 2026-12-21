@@ -22,7 +22,7 @@ internal class ApiVisitorRepository(
     override suspend fun getVisitor(id: UUID) = api.record("visitors/$id", map = JsonObject::toVisitor)
     override suspend fun createVisitor(visitor: Visitor): Visitor {
         val body = buildJsonObject {
-            putUnit(currentUser())
+            putUnit(currentUser(), visitor.apartmentId)
             putDetails(visitor)
             put("visitorType", visitor.visitorType.wireValue)
             put("accessCode", visitor.accessCode.ifBlank {
@@ -86,7 +86,8 @@ internal class ApiPaymentRepository(
     override suspend fun getPayment(id: UUID) = api.record("payments/$id", map = JsonObject::toPayment)
 
     override suspend fun createPayment(payment: Payment) = api.record("payments", "POST", buildJsonObject {
-        putUnit(currentUser())
+        val user = currentUser()
+        putUnit(user, user.apartmentId)
         put("referenceMonth", payment.referenceMonth)
         put("amount", payment.amount)
         put("dueDate", payment.dueDate.toString())
@@ -116,7 +117,7 @@ internal class ApiReservationRepository(
         }
         val user = currentUser()
         return api.record("reservations", "POST", buildJsonObject {
-            putUnit(user)
+            putUnit(user, reservation.apartmentId)
             put("area", reservation.area.wireValue)
             put("date", reservation.date.atZone(clock.zone).toLocalDate().toString())
             put("startTime", reservation.startTime)
@@ -151,7 +152,7 @@ internal class ApiMaintenanceRepository(
     override suspend fun createMaintenanceRequest(request: MaintenanceRequest): MaintenanceRequest {
         val user = currentUser()
         return api.record("maintenance", "POST", buildJsonObject {
-            putUnit(user)
+            putUnit(user, request.apartmentId)
             putDetails(request)
             put("category", request.category.wireValue)
             put("priority", request.priority.wireValue)

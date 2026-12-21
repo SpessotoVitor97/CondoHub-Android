@@ -24,8 +24,11 @@ class DependencyContainer private constructor(
     private val apiPayments = backend?.let { ApiPaymentRepository(it.api, it.session::user) }
     private val apiUsers = backend?.let { ApiUserRepository(it.api, it.session) }
     val userRepository: UserRepository = apiUsers ?: mockUserRepository
-    val apartmentRepository: ApartmentRepository =
-        backend?.let { ApiApartmentRepository(it.api, it.session::user) } ?: MockApartmentRepository(demoSessionStore)
+    private val apiApartments = backend?.let { ApiApartmentRepository(it.api, it.session::user) }
+    val apartmentRepository: ApartmentRepository = apiApartments ?: MockApartmentRepository(demoSessionStore)
+
+    internal fun staffApartmentLoader(role: UserRole?): (suspend () -> List<Apartment>)? =
+        if (role == UserRole.STAFF || role == UserRole.ADMINISTRATOR) apiApartments?.let { it::getApartments } else null
     val visitorRepository: VisitorRepository =
         backend?.let { ApiVisitorRepository(it.api, clock, it.session::user) } ?: MockVisitorRepository(demoSessionStore)
     val deliveryRepository: DeliveryRepository =

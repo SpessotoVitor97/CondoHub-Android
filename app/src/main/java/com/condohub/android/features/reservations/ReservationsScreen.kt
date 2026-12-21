@@ -24,7 +24,7 @@ import java.time.LocalDate
 import java.time.ZoneId
 
 @Composable
-internal fun ReservationsScreen(model: ReservationsViewModel, onBack: (() -> Unit)? = null) {
+internal fun ReservationsScreen(model: ReservationsViewModel, loadApartments: (suspend () -> List<Apartment>)?, onBack: (() -> Unit)? = null) {
     var history by rememberSaveable { mutableStateOf(false) }
     var selectedId by rememberSaveable { mutableStateOf<String?>(null) }
     var adding by rememberSaveable { mutableStateOf(false) }
@@ -38,7 +38,7 @@ internal fun ReservationsScreen(model: ReservationsViewModel, onBack: (() -> Uni
 
     if (adding) {
         AddReservationScreen(
-            model, model.initialDay(reservations),
+            model, model.initialDay(reservations), loadApartments,
             onClose = { adding = false; version++ },
         )
     } else if (selected != null) {
@@ -137,7 +137,9 @@ private fun ReservationDetailScreen(
 }
 
 @Composable
-private fun AddReservationScreen(model: ReservationsViewModel, initialDay: LocalDate, onClose: () -> Unit) {
+private fun AddReservationScreen(
+    model: ReservationsViewModel, initialDay: LocalDate, loadApartments: (suspend () -> List<Apartment>)?, onClose: () -> Unit,
+) {
     var area by rememberSaveable { mutableStateOf(ReservationArea.PARTY_ROOM) }
     var epochDay by rememberSaveable { mutableLongStateOf(initialDay.toEpochDay()) }
     val day = LocalDate.ofEpochDay(epochDay)
@@ -148,6 +150,7 @@ private fun AddReservationScreen(model: ReservationsViewModel, initialDay: Local
     val ends = model.endTimes(area, actualStart)
     val actualEnd = end.takeIf { it in ends } ?: ends.first()
     var saving by remember { mutableStateOf(false) }
+    var apartment by remember { mutableStateOf<Apartment?>(null) }
     var savedCode by rememberSaveable { mutableStateOf<String?>(null) }
     var savedStatus by rememberSaveable { mutableStateOf<ReservationStatus?>(null) }
     var saveError by remember { mutableStateOf<AppError?>(null) }
@@ -180,6 +183,7 @@ private fun AddReservationScreen(model: ReservationsViewModel, initialDay: Local
         }
     } else {
         FeaturePage("Nova reserva", "screen.reservations.create", { if (!saving) onClose() }) {
+            loadApartments?.let { StaffApartmentPicker(it, apartment, { apartment = it }, !saving) }
             FeaturePicker("Área", ReservationArea.entries, area, { area = it; saveError = null }, !saving) { it.displayName }
             Column {
                 Text("Data", style = CondoTypography.headline)
@@ -227,7 +231,7 @@ private fun AddReservationScreen(model: ReservationsViewModel, initialDay: Local
                 saving = true
                 scope.launch {
                     val result = featureResult("Não foi possível criar a reserva.") {
-                        model.create(area, day, actualStart, actualEnd)
+                        model.create(area, day, actualStart, actualEnd, apartment?.id)
                     }
                     result.getOrNull()?.let {
                         savedCode = it.reservationCode
@@ -236,7 +240,7 @@ private fun AddReservationScreen(model: ReservationsViewModel, initialDay: Local
                     saveError = result.appError()
                     saving = false
                 }
-            }, enabled = available && saveError == null, isLoading = saving)
+            }, enabled = (loadApartments == null || apartment != null) && available && saveError == null, isLoading = saving)
         }
     }
 }

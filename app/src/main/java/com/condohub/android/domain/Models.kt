@@ -68,6 +68,7 @@ data class CommunityPost(
     val createdAt: Instant,
     val isReported: Boolean = false,
     val imageUrl: String? = null,
+    val apartmentId: UUID? = null,
 )
 
 data class User(
@@ -91,6 +92,7 @@ data class Reservation(
     val status: ReservationStatus,
     val reservationCode: String,
     val fee: Double,
+    val apartmentId: UUID? = null,
 )
 
 data class Visitor(
@@ -104,6 +106,7 @@ data class Visitor(
     val status: VisitorStatus,
     val visitorType: VisitorType,
     val notes: String? = null,
+    val apartmentId: UUID? = null,
 )
 
 data class Vehicle(
@@ -126,6 +129,7 @@ data class MaintenanceRequest(
     val status: MaintenanceStatus,
     val photos: List<String> = emptyList(),
     val staffComment: String? = null,
+    val apartmentId: UUID? = null,
 )
 
 data class Pet(

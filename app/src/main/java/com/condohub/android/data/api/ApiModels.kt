@@ -24,6 +24,7 @@ internal inline fun <reified T : Enum<T>> wireEnum(value: String): T =
 internal fun JsonObject.toVisitor() = Visitor(
     id(), string("name"), string("phone"), instant("arrivalDate"), instant("expirationDate"),
     optional("vehicle"), string("accessCode"), enum("status"), enum("visitorType"), optional("notes"),
+    optional("apartmentId")?.let(UUID::fromString),
 )
 
 internal fun JsonObject.toDelivery() = Delivery(
@@ -39,11 +40,13 @@ internal fun JsonObject.toPayment() = Payment(
 internal fun JsonObject.toReservation(zone: ZoneId) = Reservation(
     id(), enum("area"), LocalDate.parse(string("date")).atStartOfDay(zone).toInstant(),
     string("startTime"), string("endTime"), enum("status"), string("reservationCode"), number("fee"),
+    optional("apartmentId")?.let(UUID::fromString),
 )
 
 internal fun JsonObject.toMaintenance() = MaintenanceRequest(
     id(), enum("category"), string("title"), string("requestDescription"), enum("priority"),
     instant("createdAt"), optionalInstant("scheduledAt"), enum("status"), strings("photos"), optional("staffComment"),
+    optional("apartmentId")?.let(UUID::fromString),
 )
 
 internal fun JsonObject.toAnnouncement() = Announcement(
@@ -63,6 +66,7 @@ internal fun JsonObject.toDocument() = Document(
 internal fun JsonObject.toPost() = CommunityPost(
     id(), string("title"), string("body"), enum("category"), string("authorName"), string("authorApartment"),
     instant("createdAt"), flag("isReported"), optional("imageUrl"),
+    optional("apartmentId")?.let(UUID::fromString),
 )
 
 internal fun JsonObject.toUser() = User(
@@ -87,9 +91,9 @@ internal fun JsonObject.toApartment() = Apartment(
 
 internal fun JsonObjectBuilder.putNullable(key: String, value: String?) = put(key, value?.let(::JsonPrimitive) ?: JsonNull)
 internal fun JsonObjectBuilder.putStrings(key: String, value: List<String>) = putJsonArray(key) { value.forEach { add(it) } }
-internal fun JsonObjectBuilder.putUnit(user: User) {
+internal fun JsonObjectBuilder.putUnit(user: User, apartmentId: UUID?) {
     if (user.role != UserRole.RESIDENT) {
-        val unit = user.apartmentId ?: throw AppError.Validation("A conta não está vinculada a um apartamento.")
+        val unit = apartmentId ?: throw AppError.Validation("Selecione o apartamento vinculado a este registro.")
         put("apartmentId", unit.toString())
     }
 }

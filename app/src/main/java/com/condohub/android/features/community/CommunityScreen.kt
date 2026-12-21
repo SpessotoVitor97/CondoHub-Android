@@ -21,6 +21,8 @@ import com.condohub.android.R
 import com.condohub.android.design.*
 import com.condohub.android.design.Card
 import com.condohub.android.domain.ApartmentRepository
+import com.condohub.android.domain.Apartment
+import com.condohub.android.features.shared.StaffApartmentPicker
 import com.condohub.android.domain.CommunityPost
 import com.condohub.android.domain.CommunityRepository
 import com.condohub.android.domain.User
@@ -29,7 +31,10 @@ import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun CommunityScreen(repository: CommunityRepository, apartmentRepository: ApartmentRepository, user: User?) {
+fun CommunityScreen(
+    repository: CommunityRepository, apartmentRepository: ApartmentRepository, user: User?,
+    loadApartments: (suspend () -> List<Apartment>)?,
+) {
     val scope = rememberCoroutineScope()
     val viewModel = remember(repository, apartmentRepository) { CommunityViewModel(repository, apartmentRepository) }
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -79,6 +84,7 @@ fun CommunityScreen(repository: CommunityRepository, apartmentRepository: Apartm
         }
     }
     if (showComposer && user != null) {
+        var apartment by remember { mutableStateOf<Apartment?>(null) }
         val close = {
             if (!state.actionInProgress) {
                 showComposer = false
@@ -92,6 +98,7 @@ fun CommunityScreen(repository: CommunityRepository, apartmentRepository: Apartm
                 verticalArrangement = Arrangement.spacedBy(Spacing.md),
             ) {
                 Text(title, style = CondoTypography.sectionTitle)
+                loadApartments?.let { StaffApartmentPicker(it, apartment, { apartment = it }, !state.actionInProgress) }
                 OutlinedTextField(
                     value = draft,
                     onValueChange = { draft = it },
@@ -105,14 +112,15 @@ fun CommunityScreen(repository: CommunityRepository, apartmentRepository: Apartm
                     stringResource(R.string.community_publish),
                     onClick = {
                         scope.launch {
-                            if (viewModel.publish(user, title, draft, apartmentLabel)) {
+                            if (viewModel.publish(user, title, draft, apartmentLabel, apartment)) {
                                 showComposer = false
                                 draft = ""
                             }
                         }
                     },
                     modifier = Modifier.fillMaxWidth().testTag("community.publish"),
-                    enabled = draft.isNotBlank() && !state.isRefreshing && !state.actionInProgress,
+                    enabled = (loadApartments == null || apartment != null) &&
+                        draft.isNotBlank() && !state.isRefreshing && !state.actionInProgress,
                     isLoading = state.actionInProgress,
                 )
                 SecondaryButton(stringResource(R.string.cancel), close, Modifier.fillMaxWidth(), enabled = !state.actionInProgress)
