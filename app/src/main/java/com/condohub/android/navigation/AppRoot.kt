@@ -178,7 +178,10 @@ private fun ColumnScope.MainNavigation(dependencies: DependencyContainer, user: 
             }
         }
         composable(AppRoute.COMMUNITY.path) {
-            CommunityScreen(dependencies.communityRepository, dependencies.apartmentRepository, user, loadApartments)
+            CommunityScreen(
+                dependencies.communityRepository, dependencies.apartmentRepository, user, loadApartments,
+                serverDerivesResidentAuthor = dependencies.usesApi,
+            )
         }
         composable(AppRoute.PAYMENTS.path) {
             val model = remember(dependencies) {
@@ -216,7 +219,7 @@ private fun ColumnScope.MainNavigation(dependencies: DependencyContainer, user: 
 }
 
 @Composable
-private fun VisitorsDestination(dependencies: DependencyContainer, loadApartments: (suspend () -> List<Apartment>)?, onClose: () -> Unit) {
+private fun VisitorsDestination(dependencies: DependencyContainer, loadApartments: (suspend (String) -> List<Apartment>)?, onClose: () -> Unit) {
     VisitorsScreen(viewModel {
         VisitorsViewModel(dependencies.visitorRepository, dependencies.visitorsUseCase, dependencies.clock)
     }, loadApartments, onClose)
@@ -230,14 +233,14 @@ private fun DeliveriesDestination(dependencies: DependencyContainer, role: UserR
 }
 
 @Composable
-private fun ReservationsDestination(dependencies: DependencyContainer, loadApartments: (suspend () -> List<Apartment>)?, onClose: (() -> Unit)? = null) {
+private fun ReservationsDestination(dependencies: DependencyContainer, loadApartments: (suspend (String) -> List<Apartment>)?, onClose: (() -> Unit)? = null) {
     ReservationsScreen(viewModel {
-        ReservationsViewModel(dependencies.reservationRepository, dependencies.reservationsUseCase, dependencies.clock)
+        ReservationsViewModel(dependencies.reservationRepository, dependencies.reservationsUseCase, dependencies.facilityClock)
     }, loadApartments, onClose)
 }
 
 @Composable
-private fun MaintenanceDestination(dependencies: DependencyContainer, loadApartments: (suspend () -> List<Apartment>)?, onClose: () -> Unit) {
+private fun MaintenanceDestination(dependencies: DependencyContainer, loadApartments: (suspend (String) -> List<Apartment>)?, onClose: () -> Unit) {
     MaintenanceScreen(viewModel {
         MaintenanceViewModel(dependencies.maintenanceRepository, dependencies.maintenanceUseCase, dependencies.clock)
     }, loadApartments, onClose)

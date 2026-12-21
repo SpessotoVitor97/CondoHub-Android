@@ -33,10 +33,13 @@ import kotlinx.coroutines.launch
 @Composable
 fun CommunityScreen(
     repository: CommunityRepository, apartmentRepository: ApartmentRepository, user: User?,
-    loadApartments: (suspend () -> List<Apartment>)?,
+    loadApartments: (suspend (String) -> List<Apartment>)?,
+    serverDerivesResidentAuthor: Boolean = false,
 ) {
     val scope = rememberCoroutineScope()
-    val viewModel = remember(repository, apartmentRepository) { CommunityViewModel(repository, apartmentRepository) }
+    val viewModel = remember(repository, apartmentRepository, serverDerivesResidentAuthor) {
+        CommunityViewModel(repository, apartmentRepository, serverDerivesResidentAuthor = serverDerivesResidentAuthor)
+    }
     val state by viewModel.state.collectAsStateWithLifecycle()
     var showComposer by rememberSaveable { mutableStateOf(false) }
     var draft by rememberSaveable { mutableStateOf("") }

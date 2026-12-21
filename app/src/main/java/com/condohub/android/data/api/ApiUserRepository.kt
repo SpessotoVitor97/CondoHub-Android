@@ -13,6 +13,7 @@ import kotlinx.serialization.json.put
 internal class ApiUserRepository(
     private val api: CondoApi,
     private val session: ApiSession,
+    private val onAuthenticated: suspend () -> Unit = {},
 ) : UserRepository {
     override suspend fun getCurrentUser() = api.record("users/me", map = JsonObject::toUser)
 
@@ -24,7 +25,9 @@ internal class ApiUserRepository(
             val profile = requireNotNull(it["user"]).jsonObject
             Triple(it.string("accessToken"), it.int("expiresIn"), profile.also { profile -> profile.toUser() })
         }
-        return withContext(Dispatchers.IO) { session.save(response.first, response.second, response.third) }
+        val user = withContext(Dispatchers.IO) { session.save(response.first, response.second, response.third) }
+        onAuthenticated()
+        return user
     }
 
     override suspend fun signOut() = session.clear()
@@ -46,7 +49,9 @@ internal class ApiUserRepository(
         val cached = withContext(Dispatchers.IO) { session.restore() } ?: return null
         return try {
             val profile = api.record("users/me") { it.also { profile -> profile.toUser() } }
-            withContext(Dispatchers.IO) { session.refreshProfile(cached.token, profile) }
+            val user = withContext(Dispatchers.IO) { session.refreshProfile(cached.token, profile) }
+            if (user != null) onAuthenticated()
+            user
         } catch (_: AppError.Network) {
             cached.user.takeIf { session.token() == cached.token }
         } catch (_: AppError) {

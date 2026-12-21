@@ -38,7 +38,7 @@ import java.time.temporal.ChronoUnit
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun AddVisitorSheet(
-    clock: Clock, error: AppError?, createdVisitor: Visitor?, loadApartments: (suspend () -> List<Apartment>)?,
+    clock: Clock, error: AppError?, createdVisitor: Visitor?, loadApartments: (suspend (String) -> List<Apartment>)?,
     onSave: suspend (Visitor) -> Unit, onDismiss: () -> Unit,
 ) {
     val scope = rememberCoroutineScope()

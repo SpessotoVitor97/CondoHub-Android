@@ -9,8 +9,9 @@ import java.util.UUID
 internal class ReservationsViewModel(
     private val repository: ReservationRepository,
     private val useCase: ReservationsUseCase,
-    private val clock: Clock,
+    internal val clock: Clock,
 ) : ViewModel() {
+    val zone: java.time.ZoneId get() = clock.zone
     suspend fun reservations() = repository.getReservations()
 
     fun upcoming(reservations: List<Reservation>) = useCase.getUpcomingReservations(reservations)

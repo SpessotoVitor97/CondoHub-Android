@@ -38,7 +38,7 @@ import com.condohub.android.util.Formatter
 import kotlinx.coroutines.launch
 
 @Composable
-fun VisitorsScreen(viewModel: VisitorsViewModel, loadApartments: (suspend () -> List<Apartment>)?, onBack: () -> Unit) {
+fun VisitorsScreen(viewModel: VisitorsViewModel, loadApartments: (suspend (String) -> List<Apartment>)?, onBack: () -> Unit) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     val formatter = remember(viewModel) { Formatter(viewModel.clock) }

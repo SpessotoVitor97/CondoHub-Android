@@ -20,7 +20,7 @@ import com.condohub.android.util.Formatter
 import kotlinx.coroutines.launch
 
 @Composable
-internal fun MaintenanceScreen(model: MaintenanceViewModel, loadApartments: (suspend () -> List<Apartment>)?, onBack: () -> Unit) {
+internal fun MaintenanceScreen(model: MaintenanceViewModel, loadApartments: (suspend (String) -> List<Apartment>)?, onBack: () -> Unit) {
     var history by rememberSaveable { mutableStateOf(false) }
     var selectedId by rememberSaveable { mutableStateOf<String?>(null) }
     var adding by rememberSaveable { mutableStateOf(false) }
@@ -131,7 +131,7 @@ private fun MaintenanceDetailScreen(
 
 @Composable
 private fun AddMaintenanceScreen(
-    model: MaintenanceViewModel, loadApartments: (suspend () -> List<Apartment>)?, onClose: () -> Unit, onSaved: () -> Unit,
+    model: MaintenanceViewModel, loadApartments: (suspend (String) -> List<Apartment>)?, onClose: () -> Unit, onSaved: () -> Unit,
 ) {
     var category by rememberSaveable { mutableStateOf(MaintenanceCategory.PLUMBING) }
     var priority by rememberSaveable { mutableStateOf(MaintenancePriority.MEDIUM) }

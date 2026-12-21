@@ -21,10 +21,9 @@ import com.condohub.android.features.shared.*
 import com.condohub.android.util.Formatter
 import kotlinx.coroutines.launch
 import java.time.LocalDate
-import java.time.ZoneId
 
 @Composable
-internal fun ReservationsScreen(model: ReservationsViewModel, loadApartments: (suspend () -> List<Apartment>)?, onBack: (() -> Unit)? = null) {
+internal fun ReservationsScreen(model: ReservationsViewModel, loadApartments: (suspend (String) -> List<Apartment>)?, onBack: (() -> Unit)? = null) {
     var history by rememberSaveable { mutableStateOf(false) }
     var selectedId by rememberSaveable { mutableStateOf<String?>(null) }
     var adding by rememberSaveable { mutableStateOf(false) }
@@ -33,7 +32,7 @@ internal fun ReservationsScreen(model: ReservationsViewModel, loadApartments: (s
         value = featureResult("Não foi possível carregar as reservas.") { model.reservations() }
     }
     val reservations = loaded?.getOrNull().orEmpty()
-    val formatter = Formatter.shared
+    val formatter = remember(model) { Formatter(model.clock) }
     val selected = reservations.find { it.id.toString() == selectedId }
 
     if (adding) {
@@ -43,7 +42,7 @@ internal fun ReservationsScreen(model: ReservationsViewModel, loadApartments: (s
         )
     } else if (selected != null) {
         ReservationDetailScreen(
-            selected, model.canCancel(selected), { selectedId = null },
+            selected, model.canCancel(selected), formatter, { selectedId = null },
             onCancel = {
                 model.cancel(selected)
                 selectedId = null
@@ -90,6 +89,7 @@ internal fun ReservationsScreen(model: ReservationsViewModel, loadApartments: (s
 private fun ReservationDetailScreen(
     reservation: Reservation,
     canCancel: Boolean,
+    formatter: Formatter,
     onBack: () -> Unit,
     onCancel: suspend () -> Unit,
 ) {
@@ -97,7 +97,6 @@ private fun ReservationDetailScreen(
     var confirm by rememberSaveable { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<AppError?>(null) }
-    val formatter = Formatter.shared
     BackHandler(onBack = { if (!busy) onBack() })
     FeaturePage("Detalhes da reserva", "screen.reservations.detail", { if (!busy) onBack() }) {
         Card(Modifier.fillMaxWidth()) {
@@ -138,7 +137,7 @@ private fun ReservationDetailScreen(
 
 @Composable
 private fun AddReservationScreen(
-    model: ReservationsViewModel, initialDay: LocalDate, loadApartments: (suspend () -> List<Apartment>)?, onClose: () -> Unit,
+    model: ReservationsViewModel, initialDay: LocalDate, loadApartments: (suspend (String) -> List<Apartment>)?, onClose: () -> Unit,
 ) {
     var area by rememberSaveable { mutableStateOf(ReservationArea.PARTY_ROOM) }
     var epochDay by rememberSaveable { mutableLongStateOf(initialDay.toEpochDay()) }
@@ -164,8 +163,8 @@ private fun AddReservationScreen(
     val available = bookedSlots?.isSuccess == true && model.isAvailable(slots, area, day, actualStart, actualEnd)
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val formatter = Formatter.shared
-    val formatDay = formatter.formatDate(day.atStartOfDay(ZoneId.systemDefault()).toInstant())
+    val formatter = remember(model) { Formatter(model.clock) }
+    val formatDay = formatter.formatDate(day.atStartOfDay(model.zone).toInstant())
     val code = savedCode
     val status = savedStatus
     BackHandler(onBack = { if (!saving) onClose() })
@@ -192,7 +191,7 @@ private fun AddReservationScreen(
                         epochDay = LocalDate.of(year, month + 1, date).toEpochDay()
                         saveError = null
                     }, day.year, day.monthValue - 1, day.dayOfMonth).apply {
-                        datePicker.minDate = model.today.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
+                        datePicker.minDate = model.today.atStartOfDay(model.zone).toInstant().toEpochMilli()
                     }.show()
                 }, Modifier.fillMaxWidth(), enabled = !saving) { Text(formatDay) }
             }

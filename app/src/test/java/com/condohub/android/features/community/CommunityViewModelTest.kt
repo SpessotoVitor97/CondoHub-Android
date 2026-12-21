@@ -69,4 +69,15 @@ class CommunityViewModelTest {
         assertFalse(model.state.value.actionInProgress)
         assertEquals(posts, model.state.value.posts)
     }
+
+    @Test fun residentPublishSkipsApartmentLookupWhenServerDerivesAuthor() = runTest {
+        val failingApartments = object : com.condohub.android.domain.ApartmentRepository {
+            override suspend fun getApartment(id: UUID) = error("should not query apartment")
+            override suspend fun getApartmentByUser(userId: UUID) = error("should not query apartment")
+            override suspend fun updateApartment(apartment: com.condohub.android.domain.Apartment) = error("unused")
+        }
+        val model = CommunityViewModel(community, failingApartments, clock, serverDerivesResidentAuthor = true)
+        assertTrue(model.publish(user, "Nova publicação", "Olá da API", "Apartamento"))
+        assertEquals("Olá da API", model.state.value.posts.first().body)
+    }
 }

@@ -4,6 +4,7 @@ import com.condohub.android.domain.*
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
+import java.net.URLEncoder
 import java.util.UUID
 
 internal class ApiApartmentRepository(
@@ -11,6 +12,17 @@ internal class ApiApartmentRepository(
     private val currentUser: () -> User,
 ) : ApartmentRepository {
     suspend fun getApartments() = api.list("apartments", JsonObject::toApartment)
+
+    suspend fun searchApartments(query: String = ""): List<Apartment> {
+        val trimmed = query.trim()
+        val path = if (trimmed.isEmpty()) {
+            "apartments/search"
+        } else {
+            val encoded = URLEncoder.encode(trimmed, Charsets.UTF_8.name()).replace("+", "%20")
+            "apartments/search?q=$encoded"
+        }
+        return api.list(path, JsonObject::toApartment)
+    }
 
     override suspend fun getApartment(id: UUID) = api.record("apartments/$id", map = JsonObject::toApartment)
 

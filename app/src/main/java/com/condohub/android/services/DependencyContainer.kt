@@ -19,16 +19,23 @@ class DependencyContainer private constructor(
         this(mockDataAssets, clock, Backend(context.applicationContext, clock))
 
     internal val usesApi = backend != null
+    internal val facilityClock: Clock = backend?.facilityClock ?: clock
     val demoSessionStore = DemoSessionStore(clock)
     private val mockUserRepository = MockUserRepository(demoSessionStore)
     private val apiPayments = backend?.let { ApiPaymentRepository(it.api, it.session::user) }
-    private val apiUsers = backend?.let { ApiUserRepository(it.api, it.session) }
+    private val apiUsers = backend?.let {
+        ApiUserRepository(it.api, it.session) { it.facilityTimeZone.refresh() }
+    }
     val userRepository: UserRepository = apiUsers ?: mockUserRepository
     private val apiApartments = backend?.let { ApiApartmentRepository(it.api, it.session::user) }
     val apartmentRepository: ApartmentRepository = apiApartments ?: MockApartmentRepository(demoSessionStore)
 
-    internal fun staffApartmentLoader(role: UserRole?): (suspend () -> List<Apartment>)? =
-        if (role == UserRole.STAFF || role == UserRole.ADMINISTRATOR) apiApartments?.let { it::getApartments } else null
+    internal fun staffApartmentLoader(role: UserRole?): (suspend (String) -> List<Apartment>)? =
+        if (role == UserRole.STAFF || role == UserRole.ADMINISTRATOR) {
+            apiApartments?.let { repo -> { query -> repo.searchApartments(query) } }
+        } else {
+            null
+        }
     val visitorRepository: VisitorRepository =
         backend?.let { ApiVisitorRepository(it.api, clock, it.session::user) } ?: MockVisitorRepository(demoSessionStore)
     val deliveryRepository: DeliveryRepository =
@@ -37,7 +44,7 @@ class DependencyContainer private constructor(
         backend?.let { ApiMaintenanceRepository(it.api, it.session::user) } ?: MockMaintenanceRepository(demoSessionStore)
     val paymentRepository: PaymentRepository = apiPayments ?: MockPaymentRepository(demoSessionStore)
     val reservationRepository: ReservationRepository =
-        backend?.let { ApiReservationRepository(it.api, clock, it.session::user) } ?: MockReservationRepository(demoSessionStore)
+        backend?.let { ApiReservationRepository(it.api, facilityClock, it.session::user) } ?: MockReservationRepository(demoSessionStore)
     val announcementRepository: AnnouncementRepository =
         backend?.let { ApiAnnouncementRepository(it.api) } ?: MockAnnouncementRepository(demoSessionStore)
     val documentRepository: DocumentRepository =
@@ -52,15 +59,16 @@ class DependencyContainer private constructor(
         AuthService(userRepository, AuthState(demoSessionStore.state.value.currentUser, true))
     }
     val notificationService: NotificationService = MockNotificationService(notificationRepository)
-    val homeUseCase = HomeUseCase(clock)
+    val homeUseCase = HomeUseCase(facilityClock)
     val visitorsUseCase = VisitorsUseCase(clock)
     val deliveriesUseCase = DeliveriesUseCase(clock.zone)
     val maintenanceUseCase = MaintenanceUseCase()
     val paymentsUseCase = PaymentsUseCase()
-    val reservationsUseCase = ReservationsUseCase(clock)
+    val reservationsUseCase = ReservationsUseCase(facilityClock)
 
     init {
         backend?.session?.onInvalidated = {
+            backend.facilityTimeZone.clear()
             authService.clearAuthentication()
         }
     }
@@ -77,5 +85,7 @@ class DependencyContainer private constructor(
         private val baseUrl = BuildConfig.API_BASE_URL.takeIf { BuildConfig.DEBUG || it.startsWith("https://") }.orEmpty()
         val session = ApiSession(AndroidSessionStorage(context, baseUrl.trimEnd('/')), clock)
         val api = CondoApi(baseUrl, session::token, session::invalidate)
+        val facilityTimeZone = FacilityTimeZone(api::facilityTimeZone, clock.zone)
+        val facilityClock: Clock = FacilityClock(clock, facilityTimeZone::current)
     }
 }
