@@ -149,6 +149,7 @@ private fun AddReservationScreen(model: ReservationsViewModel, initialDay: Local
     val actualEnd = end.takeIf { it in ends } ?: ends.first()
     var saving by remember { mutableStateOf(false) }
     var savedCode by rememberSaveable { mutableStateOf<String?>(null) }
+    var savedStatus by rememberSaveable { mutableStateOf<ReservationStatus?>(null) }
     var saveError by remember { mutableStateOf<AppError?>(null) }
     val availability = key(area, day, actualStart, actualEnd) {
         val result by produceState<Result<Boolean>?>(null, model) {
@@ -163,16 +164,16 @@ private fun AddReservationScreen(model: ReservationsViewModel, initialDay: Local
     val formatter = Formatter.shared
     val formatDay = formatter.formatDate(day.atStartOfDay(ZoneId.systemDefault()).toInstant())
     val code = savedCode
+    val status = savedStatus
     BackHandler(onBack = { if (!saving) onClose() })
-    if (code != null) {
-        FeaturePage("Reserva confirmada", "screen.reservations.confirmation", onClose) {
+    if (code != null && status != null) {
+        FeaturePage(status.resultTitle(), "screen.reservations.confirmation", onClose) {
             Card(Modifier.fillMaxWidth()) {
                 Column(verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
-                    StatusBadge("Confirmado", StatusColor.SUCCESS)
+                    StatusBadge(status.displayName, status.badgeColor())
                     Text(area.displayName, style = CondoTypography.title2)
                     Text("$formatDay · $actualStart–$actualEnd")
-                    FeatureField("Código demonstrativo", code)
-                    Text("Esta confirmação é apenas uma demonstração.", color = CondoTheme.colors.secondaryText)
+                    FeatureField("Código", code)
                 }
             }
             PrimaryButton("Concluir", onClose)
@@ -222,7 +223,10 @@ private fun AddReservationScreen(model: ReservationsViewModel, initialDay: Local
                     val result = featureResult("Não foi possível criar a reserva.") {
                         model.create(area, day, actualStart, actualEnd)
                     }
-                    savedCode = result.getOrNull()?.reservationCode
+                    result.getOrNull()?.let {
+                        savedCode = it.reservationCode
+                        savedStatus = it.status
+                    }
                     saveError = result.appError()
                     saving = false
                 }
@@ -232,6 +236,13 @@ private fun AddReservationScreen(model: ReservationsViewModel, initialDay: Local
 }
 
 private fun Reservation.timeRange() = "$startTime–$endTime"
+
+internal fun ReservationStatus.resultTitle() = when (this) {
+    ReservationStatus.PENDING -> "Reserva pendente"
+    ReservationStatus.CONFIRMED -> "Reserva confirmada"
+    ReservationStatus.CANCELLED -> "Reserva cancelada"
+    ReservationStatus.COMPLETED -> "Reserva concluída"
+}
 
 private fun ReservationStatus.badgeColor() = when (this) {
     ReservationStatus.PENDING -> StatusColor.WARNING
