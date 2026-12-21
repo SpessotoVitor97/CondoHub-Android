@@ -47,11 +47,13 @@ import com.condohub.android.design.CornerRadius
 import com.condohub.android.design.IconBadge
 import com.condohub.android.design.Spacing
 import com.condohub.android.domain.User
+import com.condohub.android.features.authentication.AuthenticationScreen
 import com.condohub.android.features.home.HomeCoordinatorViewModel
 import com.condohub.android.features.home.HomeQuickAction
 import com.condohub.android.features.home.HomeScreen
 import com.condohub.android.features.notifications.NotificationsScreen
 import com.condohub.android.features.notifications.NotificationsViewModel
+import com.condohub.android.features.profile.ProfileScreen
 import com.condohub.android.services.DependencyContainer
 
 enum class AppRoute(val path: String, @StringRes val title: Int) {
@@ -95,7 +97,7 @@ internal fun CondoHubShell(dependencies: DependencyContainer, isAuthenticated: B
             } else {
                 val controller = rememberNavController()
                 NavHost(controller, startDestination = AppRoute.AUTHENTICATION.path, Modifier.fillMaxSize()) {
-                    composable(AppRoute.AUTHENTICATION.path) { PlaceholderScreen(AppRoute.AUTHENTICATION) }
+                    composable(AppRoute.AUTHENTICATION.path) { AuthenticationScreen(dependencies) }
                 }
             }
         }
@@ -130,7 +132,10 @@ private fun ColumnScope.MainNavigation(dependencies: DependencyContainer, user: 
                 onClose = { controller.popBackStack() },
             )
         }
-        AppRoute.entries.filterNot { it in listOf(AppRoute.AUTHENTICATION, AppRoute.HOME, AppRoute.NOTIFICATIONS) }.forEach { route ->
+        composable(AppRoute.PROFILE.path) { ProfileScreen(dependencies) }
+        AppRoute.entries.filterNot {
+            it in listOf(AppRoute.AUTHENTICATION, AppRoute.HOME, AppRoute.NOTIFICATIONS, AppRoute.PROFILE)
+        }.forEach { route ->
             composable(route.path) {
                 PlaceholderScreen(
                     route,
