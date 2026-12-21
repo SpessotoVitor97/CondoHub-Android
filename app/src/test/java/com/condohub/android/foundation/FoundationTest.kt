@@ -29,15 +29,6 @@ class AuthServiceTest {
         assertTrue(auth.state.value.isAuthenticated)
     }
 
-    @Test fun signUpWaitsForOnboarding() = runTest {
-        val auth = service()
-        val user = auth.signUp("Ana", "ana@example.com", "11999999999", "demo")
-        assertEquals(user, auth.state.value.currentUser)
-        assertFalse(auth.state.value.isAuthenticated)
-        auth.completeAuthentication()
-        assertTrue(auth.state.value.isAuthenticated)
-    }
-
     @Test fun completionRequiresValidCredentials() = runTest {
         val auth = service()
         assertTrue(runCatching { auth.signIn("resident@condohub.app", "wrong") }.exceptionOrNull() is AppError.Authentication)

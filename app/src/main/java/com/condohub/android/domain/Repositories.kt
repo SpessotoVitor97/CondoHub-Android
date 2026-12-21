@@ -78,7 +78,6 @@ interface ReservationRepository {
 interface UserRepository {
     suspend fun getCurrentUser(): User
     suspend fun signIn(email: String, password: String): User
-    suspend fun signUp(name: String, email: String, phone: String, password: String): User
     suspend fun signOut()
     suspend fun updateProfile(user: User): User
     suspend fun enableFaceID(user: User): User

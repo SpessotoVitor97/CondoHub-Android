@@ -24,9 +24,6 @@ class AuthService(
     suspend fun signIn(email: String, password: String): User =
         userRepository.signIn(email, password).also { mutableState.value = AuthState(it) }
 
-    suspend fun signUp(name: String, email: String, phone: String, password: String): User =
-        userRepository.signUp(name, email, phone, password).also { mutableState.value = AuthState(it) }
-
     fun completeAuthentication() {
         val current = state.value
         if (current.currentUser != null) mutableState.value = current.copy(isAuthenticated = true)

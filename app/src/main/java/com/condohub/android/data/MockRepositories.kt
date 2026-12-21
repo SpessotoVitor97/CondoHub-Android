@@ -131,9 +131,6 @@ class MockUserRepository(private val store: DemoSessionStore) : UserRepository {
         return store.current.currentUser.also { user = it }
     }
 
-    override suspend fun signUp(name: String, email: String, phone: String, password: String) =
-        User(name = name, email = email, phone = phone, role = UserRole.RESIDENT).also { user = it }
-
     override suspend fun signOut() { user = null }
     override suspend fun updateProfile(user: User) = user.also { this.user = it }
     override suspend fun enableFaceID(user: User) = updateProfile(user.copy(isFaceIDEnabled = true))

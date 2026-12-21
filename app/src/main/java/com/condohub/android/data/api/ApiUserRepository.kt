@@ -27,9 +27,6 @@ internal class ApiUserRepository(
         return withContext(Dispatchers.IO) { session.save(response.first, response.second, response.third) }
     }
 
-    override suspend fun signUp(name: String, email: String, phone: String, password: String): User =
-        throw AppError.Unavailable("Peça à administração do condomínio para criar sua conta.")
-
     override suspend fun signOut() = session.clear()
 
     override suspend fun updateProfile(user: User) = api.record("users/me", "PATCH", buildJsonObject {
