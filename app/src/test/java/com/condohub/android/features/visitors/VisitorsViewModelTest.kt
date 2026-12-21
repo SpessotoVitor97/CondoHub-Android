@@ -71,8 +71,10 @@ class VisitorsViewModelTest {
         assertTrue(created.accessCode.matches(Regex("[A-Z0-9]{6}")))
         assertEquals(created, demo.getVisitor(created.id))
         assertTrue(created in model.filteredVisitors())
+        assertEquals(created, model.state.value.createdVisitor)
         model.dismissAddVisitor()
         assertFalse(model.state.value.showingAddVisitor)
+        assertNull(model.state.value.createdVisitor)
 
         model.selectVisitor(created)
         assertEquals(created, model.state.value.selectedVisitor)
@@ -135,6 +137,7 @@ class VisitorsViewModelTest {
         }
         assertNull(model.addVisitor(pending))
         assertTrue(model.state.value.error is AppError.Data)
+        assertNull(model.state.value.createdVisitor)
         model.cancelVisitor(pending)
         assertTrue(model.state.value.error is AppError.Data)
         assertEquals(listOf(pending), model.state.value.visitors)

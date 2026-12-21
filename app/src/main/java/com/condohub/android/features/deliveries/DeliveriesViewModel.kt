@@ -1,5 +1,6 @@
 package com.condohub.android.features.deliveries
 
+import androidx.lifecycle.ViewModel
 import com.condohub.android.domain.AppError
 import com.condohub.android.domain.DeliveriesUseCase
 import com.condohub.android.domain.Delivery
@@ -26,7 +27,7 @@ data class DeliveriesUiState(
 class DeliveriesViewModel(
     private val deliveryRepository: DeliveryRepository,
     private val deliveriesUseCase: DeliveriesUseCase,
-) {
+) : ViewModel() {
     private val mutableState = MutableStateFlow(DeliveriesUiState())
     val state = mutableState.asStateFlow()
 

@@ -21,7 +21,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -35,6 +34,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -111,18 +111,18 @@ private fun ColumnScope.MainNavigation(dependencies: DependencyContainer) {
     val selected = MainTab.entries.firstOrNull { it.route.path == currentRoute }
     NavHost(controller, startDestination = AppRoute.HOME.path, Modifier.weight(1f)) {
         AppRoute.entries.filterNot { it == AppRoute.AUTHENTICATION }.forEach { route ->
-            composable(route.path) {
+            composable(route.path) { entry ->
                 val onBack: () -> Unit = { controller.popBackStack() }
                 when (route) {
                     AppRoute.VISITORS -> {
-                        val viewModel = remember(dependencies) {
+                        val viewModel = viewModel<VisitorsViewModel>(viewModelStoreOwner = entry) {
                             VisitorsViewModel(dependencies.visitorRepository, dependencies.visitorsUseCase,
                                 dependencies.demoSessionStore.clock)
                         }
                         VisitorsScreen(viewModel, onBack)
                     }
                     AppRoute.DELIVERIES -> {
-                        val viewModel = remember(dependencies) {
+                        val viewModel = viewModel<DeliveriesViewModel>(viewModelStoreOwner = entry) {
                             DeliveriesViewModel(dependencies.deliveryRepository, dependencies.deliveriesUseCase)
                         }
                         DeliveriesScreen(viewModel, onBack)

@@ -12,6 +12,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -34,26 +35,28 @@ import java.time.temporal.ChronoUnit
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun AddVisitorSheet(clock: Clock, error: AppError?, onSave: suspend (Visitor) -> Visitor?, onDismiss: () -> Unit) {
+internal fun AddVisitorSheet(
+    clock: Clock, error: AppError?, createdVisitor: Visitor?, onSave: suspend (Visitor) -> Unit, onDismiss: () -> Unit,
+) {
     val scope = rememberCoroutineScope()
-    var name by remember { mutableStateOf("") }
-    var phone by remember { mutableStateOf("") }
-    var visitorType by remember { mutableStateOf(VisitorType.GUEST) }
-    var arrival by remember(clock) { mutableStateOf(clock.instant().plus(1, ChronoUnit.HOURS)) }
-    var duration by remember { mutableIntStateOf(2) }
-    var vehicle by remember { mutableStateOf("") }
-    var notes by remember { mutableStateOf("") }
+    var name by rememberSaveable { mutableStateOf("") }
+    var phone by rememberSaveable { mutableStateOf("") }
+    var visitorTypeName by rememberSaveable { mutableStateOf(VisitorType.GUEST.name) }
+    var arrivalMillis by rememberSaveable { mutableLongStateOf(clock.instant().plus(1, ChronoUnit.HOURS).toEpochMilli()) }
+    var duration by rememberSaveable { mutableIntStateOf(2) }
+    var vehicle by rememberSaveable { mutableStateOf("") }
+    var notes by rememberSaveable { mutableStateOf("") }
     var isSaving by remember { mutableStateOf(false) }
-    var createdVisitor by remember { mutableStateOf<Visitor?>(null) }
+    val arrival = Instant.ofEpochMilli(arrivalMillis)
+    val visitorType = VisitorType.valueOf(visitorTypeName)
     val dismiss = { if (!isSaving) onDismiss() }
 
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true,
         confirmValueChange = { it != SheetValue.Hidden || !isSaving })
     ModalBottomSheet(dismiss, sheetState = sheetState,
         containerColor = CondoTheme.colors.background) {
-        val created = createdVisitor
-        if (created != null) {
-            VisitorConfirmation(created, onDismiss)
+        if (createdVisitor != null) {
+            VisitorConfirmation(createdVisitor, onDismiss)
         } else {
             Column(
                 Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(Spacing.page),
@@ -66,8 +69,9 @@ internal fun AddVisitorSheet(clock: Clock, error: AppError?, onSave: suspend (Vi
                 OutlinedTextField(phone, { phone = it }, Modifier.fillMaxWidth().testTag("visitor.phone"),
                     label = { Text("Telefone") }, singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone))
-                VisitorFormChoice("Tipo de visitante", VisitorType.entries, visitorType, { visitorType = it }, VisitorType::displayName)
-                VisitorArrivalPicker(clock, arrival, { arrival = it })
+                VisitorFormChoice("Tipo de visitante", VisitorType.entries, visitorType,
+                    { visitorTypeName = it.name }, VisitorType::displayName)
+                VisitorArrivalPicker(clock, arrival, { arrivalMillis = it.toEpochMilli() })
                 VisitorFormChoice("Duração", listOf(1, 2, 4, 8, 12, 24), duration, { duration = it }) {
                     if (it == 1) "1 hora" else "$it horas"
                 }
@@ -85,7 +89,7 @@ internal fun AddVisitorSheet(clock: Clock, error: AppError?, onSave: suspend (Vi
                             isSaving = true
                             scope.launch {
                                 try {
-                                    createdVisitor = onSave(Visitor(
+                                    onSave(Visitor(
                                         name = name.trim(),
                                         phone = phone.trim(),
                                         arrivalDate = arrival,

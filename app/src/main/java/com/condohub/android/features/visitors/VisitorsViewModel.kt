@@ -1,5 +1,6 @@
 package com.condohub.android.features.visitors
 
+import androidx.lifecycle.ViewModel
 import com.condohub.android.domain.AppError
 import com.condohub.android.domain.Visitor
 import com.condohub.android.domain.VisitorRepository
@@ -22,6 +23,7 @@ data class VisitorsUiState(
     val visitors: List<Visitor> = emptyList(),
     val selectedTab: VisitorTab = VisitorTab.UPCOMING,
     val showingAddVisitor: Boolean = false,
+    val createdVisitor: Visitor? = null,
     val selectedVisitor: Visitor? = null,
     val visitorToDelete: Visitor? = null,
     val error: AppError? = null,
@@ -33,7 +35,7 @@ class VisitorsViewModel(
     private val visitorRepository: VisitorRepository,
     private val visitorsUseCase: VisitorsUseCase,
     internal val clock: Clock = Clock.systemDefaultZone(),
-) {
+) : ViewModel() {
     private val mutableState = MutableStateFlow(VisitorsUiState())
     val state = mutableState.asStateFlow()
 
@@ -75,7 +77,12 @@ class VisitorsViewModel(
         }
         return try {
             val created = visitorRepository.createVisitor(visitor)
-            mutableState.update { it.copy(visitors = listOf(created) + it.visitors) }
+            mutableState.update { state ->
+                state.copy(
+                    visitors = listOf(created) + state.visitors,
+                    createdVisitor = created.takeIf { state.showingAddVisitor },
+                )
+            }
             created
         } catch (error: CancellationException) {
             throw error
@@ -117,7 +124,9 @@ class VisitorsViewModel(
         }
     }
 
-    fun dismissAddVisitor() = mutableState.update { it.copy(showingAddVisitor = false, error = null) }
+    fun dismissAddVisitor() = mutableState.update {
+        it.copy(showingAddVisitor = false, createdVisitor = null, error = null)
+    }
     fun requestCancelVisitor(visitor: Visitor) = mutableState.update { it.copy(visitorToDelete = visitor) }
     fun dismissCancelAlert() = mutableState.update { it.copy(visitorToDelete = null) }
     fun clearError() = mutableState.update { it.copy(error = null) }

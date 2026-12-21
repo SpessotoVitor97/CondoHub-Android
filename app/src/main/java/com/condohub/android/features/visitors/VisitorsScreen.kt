@@ -85,7 +85,7 @@ fun VisitorsScreen(viewModel: VisitorsViewModel, onBack: () -> Unit) {
 
     state.selectedVisitor?.let { VisitorDetailSheet(it, formatter, viewModel::dismissVisitorDetail) }
     if (state.showingAddVisitor) {
-        AddVisitorSheet(viewModel.clock, error, viewModel::addVisitor, viewModel::dismissAddVisitor)
+        AddVisitorSheet(viewModel.clock, error, state.createdVisitor, viewModel::addVisitor, viewModel::dismissAddVisitor)
     }
     if (state.showingDeleteAlert) {
         val visitor = checkNotNull(state.visitorToDelete)
