@@ -11,7 +11,6 @@ import androidx.compose.material.icons.automirrored.filled.ArrowForwardIos
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material3.*
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -53,7 +52,7 @@ fun HomeScreen(
     if (!state.hasLoaded) {
         LoadingView(message = stringResource(R.string.home_loading), style = LoadingStyle.SKELETON)
     } else {
-        PullToRefreshBox(state.isLoading, { viewModel.refresh(user) }, Modifier.fillMaxSize().testTag("screen.home")) {
+        RefreshableContent(state.isLoading, { viewModel.refresh(user)?.join() }, Modifier.fillMaxSize().testTag("screen.home")) {
             LazyColumn(
                 Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(start = Spacing.page, end = Spacing.page, top = Spacing.sm, bottom = Spacing.xxl),
@@ -129,7 +128,7 @@ fun HomeScreen(
         AnnouncementSheet(announcement, formatter) { viewModel.selectAnnouncement(null) }
     }
     state.quickAction?.let { action ->
-        val close = {
+        val close: () -> Unit = {
             viewModel.selectQuickAction(null)
             viewModel.refresh(user)
         }

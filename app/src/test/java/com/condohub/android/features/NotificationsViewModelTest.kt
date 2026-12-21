@@ -65,9 +65,9 @@ class NotificationsViewModelTest {
         assertFalse(model.state.value.isLoading)
 
         shouldFail = false
-        model.refresh()
-        advanceUntilIdle()
+        requireNotNull(model.refresh()).join()
         assertNull(model.state.value.error)
+        assertFalse(model.state.value.isLoading)
         assertTrue(model.state.value.hasLoaded)
         assertTrue(model.state.value.items.isEmpty())
     }

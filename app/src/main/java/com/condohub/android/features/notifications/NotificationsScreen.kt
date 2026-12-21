@@ -10,7 +10,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material3.*
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -32,7 +31,6 @@ import com.condohub.android.domain.AppNotification
 import com.condohub.android.domain.NotificationType
 import com.condohub.android.util.Formatter
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun NotificationsScreen(viewModel: NotificationsViewModel, onClose: () -> Unit) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -55,14 +53,14 @@ fun NotificationsScreen(viewModel: NotificationsViewModel, onClose: () -> Unit) 
         if (!state.hasLoaded) {
             LoadingView(message = stringResource(R.string.notifications_loading))
         } else {
-            PullToRefreshBox(state.isLoading, viewModel::refresh, Modifier.weight(1f).fillMaxWidth()) {
+            RefreshableContent(state.isLoading, { viewModel.refresh()?.join() }, Modifier.weight(1f).fillMaxWidth()) {
                 LazyColumn(
                     Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = Spacing.page, vertical = Spacing.sm),
                     verticalArrangement = Arrangement.spacedBy(Spacing.sm),
                 ) {
                     val error = state.error
                     when {
-                        error != null -> item { ErrorView(error, onRetry = viewModel::refresh) }
+                        error != null -> item { ErrorView(error, onRetry = { viewModel.refresh() }) }
                         state.items.isEmpty() -> item {
                             EmptyState(Icons.Outlined.Notifications, stringResource(R.string.notifications_empty), stringResource(R.string.notifications_empty_message))
                         }

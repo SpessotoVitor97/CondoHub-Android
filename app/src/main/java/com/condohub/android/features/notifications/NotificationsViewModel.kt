@@ -7,6 +7,7 @@ import com.condohub.android.domain.AppNotification
 import com.condohub.android.domain.NotificationRepository
 import java.util.UUID
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
@@ -27,20 +28,24 @@ class NotificationsViewModel(private val repository: NotificationRepository) : V
         repository.getNotifications()
     }
 
-    fun markAsRead(id: UUID) = load("Não foi possível marcar a notificação como lida") {
-        repository.markAsRead(id)
-        repository.getNotifications()
+    fun markAsRead(id: UUID) {
+        load("Não foi possível marcar a notificação como lida") {
+            repository.markAsRead(id)
+            repository.getNotifications()
+        }
     }
 
-    fun markAllAsRead() = load("Não foi possível marcar as notificações como lidas") {
-        repository.markAllAsRead()
-        repository.getNotifications()
+    fun markAllAsRead() {
+        load("Não foi possível marcar as notificações como lidas") {
+            repository.markAllAsRead()
+            repository.getNotifications()
+        }
     }
 
-    private fun load(message: String, block: suspend () -> List<AppNotification>) {
-        if (mutableState.value.isLoading) return
+    private fun load(message: String, block: suspend () -> List<AppNotification>): Job? {
+        if (mutableState.value.isLoading) return null
         mutableState.update { it.copy(isLoading = true, error = null) }
-        viewModelScope.launch {
+        return viewModelScope.launch {
             try {
                 val items = block().sortedByDescending { it.date }
                 mutableState.update { it.copy(items = items, isLoading = false, hasLoaded = true) }

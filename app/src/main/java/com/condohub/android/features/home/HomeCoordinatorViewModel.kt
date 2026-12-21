@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.condohub.android.domain.*
 import com.condohub.android.services.DependencyContainer
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -37,10 +38,10 @@ class HomeCoordinatorViewModel(
     private val mutableState = MutableStateFlow(HomeUiState())
     val state = mutableState.asStateFlow()
 
-    fun refresh(user: User?) {
-        if (mutableState.value.isLoading) return
+    fun refresh(user: User?): Job? {
+        if (mutableState.value.isLoading) return null
         mutableState.update { it.copy(isLoading = true, error = null) }
-        viewModelScope.launch {
+        return viewModelScope.launch {
             val summaryResult = async { load("Não foi possível carregar os dados do resumo") { summary.load(user) } }
             val deliveriesResult = async { load("Não foi possível carregar as encomendas") { deliveries.load() } }
             val upcomingResult = async { load("Não foi possível carregar os próximos eventos") { upcoming.load() } }

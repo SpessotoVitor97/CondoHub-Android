@@ -85,8 +85,8 @@ class HomeViewModelsTest {
         assertNull(model.state.value.quickAction)
 
         notifications.markAllAsRead()
-        model.refresh(user)
-        advanceUntilIdle()
+        requireNotNull(model.refresh(user)).join()
+        assertFalse(model.state.value.isLoading)
         assertEquals(0, model.state.value.unreadNotifications)
     }
 
