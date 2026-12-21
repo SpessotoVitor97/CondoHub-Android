@@ -24,7 +24,7 @@ import java.time.LocalDate
 import java.time.ZoneId
 
 @Composable
-internal fun ReservationsScreen(model: ReservationsViewModel) {
+internal fun ReservationsScreen(model: ReservationsViewModel, onBack: (() -> Unit)? = null) {
     var history by rememberSaveable { mutableStateOf(false) }
     var selectedId by rememberSaveable { mutableStateOf<String?>(null) }
     var adding by rememberSaveable { mutableStateOf(false) }
@@ -53,7 +53,7 @@ internal fun ReservationsScreen(model: ReservationsViewModel) {
         )
     } else {
         val visible = if (history) model.history(reservations) else model.upcoming(reservations)
-        FeaturePage(stringResource(R.string.reservations), "screen.reservations", action = {
+        FeaturePage(stringResource(R.string.reservations), "screen.reservations", onBack, action = {
             IconButton({ adding = true }, enabled = loaded?.isSuccess == true) {
                 Icon(Icons.Default.Add, "Nova reserva")
             }

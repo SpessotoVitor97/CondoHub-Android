@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="home_loading">Preparando a visão do seu lar</string>
+    <string name="home_eyebrow">CONDOHUB  /  RESIDÊNCIA</string>
+    <string name="home_apartment_label">%1$s · apartamento %2$s</string>
+    <string name="home_summary">RESUMO DA RESIDÊNCIA</string>
+    <string name="home_condominium">Seu condomínio</string>
+    <string name="home_floor_label">Apartamento %1$s · %2$dº andar</string>
+    <string name="home_balance">SALDO EM ABERTO</string>
+    <string name="home_in_progress">EM ANDAMENTO</string>
+    <string name="home_requests">solicitações</string>
+    <string name="home_important_hint">Toque para ver detalhes</string>
+    <string name="home_quick_actions">Acesso rápido</string>
+    <string name="home_quick_subtitle">O que você precisa hoje</string>
+    <string name="home_deliveries_subtitle">Suas entregas mais recentes</string>
+    <string name="home_view_all">Ver tudo</string>
+    <string name="home_agenda">Na agenda</string>
+    <string name="home_agenda_subtitle">O que vem pela frente</string>
+    <string name="home_visitor">Visitante</string>
+    <string name="home_reservation">Reserva</string>
+    <string name="home_board">Mural</string>
+    <string name="home_board_subtitle">Novidades do condomínio</string>
+    <string name="home_announcement">Anúncio</string>
+    <plurals name="home_unread_notifications">
+        <item quantity="one">Notificações, %d não lida</item>
+        <item quantity="other">Notificações, %d não lidas</item>
+    </plurals>
+    <string name="notifications_loading">Carregando notificações...</string>
+    <string name="notifications_empty">Nenhuma notificação</string>
+    <string name="notifications_empty_message">Você não tem notificações no momento.</string>
+    <string name="notifications_mark_read">Marcar como lida</string>
+    <string name="notifications_mark_all_read">Marcar todas como lidas</string>
+    <string name="notifications_read">Lida</string>
+    <string name="notifications_unread">Não lida</string>
+</resources>

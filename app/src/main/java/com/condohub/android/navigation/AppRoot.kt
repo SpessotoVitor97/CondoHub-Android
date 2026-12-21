@@ -49,6 +49,7 @@ import com.condohub.android.design.CondoTypography
 import com.condohub.android.design.CornerRadius
 import com.condohub.android.design.IconBadge
 import com.condohub.android.design.Spacing
+import com.condohub.android.domain.User
 import com.condohub.android.features.authentication.AuthenticationScreen
 import com.condohub.android.features.community.CommunityScreen
 import com.condohub.android.features.concierge.ConciergeScreen
@@ -56,8 +57,13 @@ import com.condohub.android.features.deliveries.DeliveriesScreen
 import com.condohub.android.features.deliveries.DeliveriesViewModel
 import com.condohub.android.features.documents.DocumentsScreen
 import com.condohub.android.features.emergency.EmergencyScreen
+import com.condohub.android.features.home.HomeCoordinatorViewModel
+import com.condohub.android.features.home.HomeQuickAction
+import com.condohub.android.features.home.HomeScreen
 import com.condohub.android.features.maintenance.MaintenanceScreen
 import com.condohub.android.features.maintenance.MaintenanceViewModel
+import com.condohub.android.features.notifications.NotificationsScreen
+import com.condohub.android.features.notifications.NotificationsViewModel
 import com.condohub.android.features.payments.PaymentsScreen
 import com.condohub.android.features.payments.PaymentsViewModel
 import com.condohub.android.features.profile.ProfileScreen
@@ -97,15 +103,15 @@ enum class MainTab(val route: AppRoute, val icon: ImageVector) {
 @Composable
 fun AppRoot(dependencies: DependencyContainer) {
     val auth by dependencies.authService.state.collectAsStateWithLifecycle()
-    CondoHubShell(dependencies, isAuthenticated = auth.isAuthenticated)
+    CondoHubShell(dependencies, auth.isAuthenticated, auth.currentUser)
 }
 
 @Composable
-internal fun CondoHubShell(dependencies: DependencyContainer, isAuthenticated: Boolean) {
+internal fun CondoHubShell(dependencies: DependencyContainer, isAuthenticated: Boolean, user: User?) {
     AppPageBackground {
         Column(Modifier.fillMaxSize().safeDrawingPadding()) {
             if (isAuthenticated) {
-                MainNavigation(dependencies)
+                MainNavigation(dependencies, user)
             } else {
                 val controller = rememberNavController()
                 NavHost(controller, startDestination = AppRoute.AUTHENTICATION.path, Modifier.fillMaxSize()) {
@@ -117,72 +123,72 @@ internal fun CondoHubShell(dependencies: DependencyContainer, isAuthenticated: B
 }
 
 @Composable
-private fun ColumnScope.MainNavigation(dependencies: DependencyContainer) {
+private fun ColumnScope.MainNavigation(dependencies: DependencyContainer, user: User?) {
     val controller = rememberNavController()
-    val auth by dependencies.authService.state.collectAsStateWithLifecycle()
     val backStack by controller.currentBackStackEntryAsState()
     val currentRoute = backStack?.destination?.route
     val selected = MainTab.entries.firstOrNull { it.route.path == currentRoute }
     NavHost(controller, startDestination = AppRoute.HOME.path, Modifier.weight(1f)) {
-        AppRoute.entries.filterNot { it == AppRoute.AUTHENTICATION }.forEach { route ->
-            composable(route.path) { entry ->
-                val onBack: () -> Unit = { controller.popBackStack() }
-                when (route) {
-                    AppRoute.PAYMENTS -> {
-                        val viewModel = remember(dependencies) {
-                            PaymentsViewModel(dependencies.paymentRepository, dependencies.paymentsUseCase)
-                        }
-                        PaymentsScreen(viewModel, onBack)
-                    }
-                    AppRoute.SERVICES -> ServicesScreen { destination ->
-                        if (MainTab.entries.any { it.route == destination }) {
-                            controller.navigate(destination.path) {
-                                popUpTo(controller.graph.findStartDestination().id) { saveState = true }
-                                launchSingleTop = true
-                                restoreState = true
-                            }
-                        } else {
-                            controller.navigate(destination.path) { launchSingleTop = true }
-                        }
-                    }
-                    AppRoute.COMMUNITY -> CommunityScreen(
-                        dependencies.communityRepository, dependencies.apartmentRepository, auth.currentUser,
-                    )
-                    AppRoute.DOCUMENTS -> DocumentsScreen(dependencies.documentRepository, onBack)
-                    AppRoute.CONCIERGE -> ConciergeScreen(onBack)
-                    AppRoute.EMERGENCY -> EmergencyScreen(onBack)
-                    AppRoute.PROFILE -> ProfileScreen(dependencies)
-                    AppRoute.VISITORS -> {
-                        val viewModel = viewModel<VisitorsViewModel>(viewModelStoreOwner = entry) {
-                            VisitorsViewModel(dependencies.visitorRepository, dependencies.visitorsUseCase,
-                                dependencies.demoSessionStore.clock)
-                        }
-                        VisitorsScreen(viewModel, onBack)
-                    }
-                    AppRoute.DELIVERIES -> {
-                        val viewModel = viewModel<DeliveriesViewModel>(viewModelStoreOwner = entry) {
-                            DeliveriesViewModel(dependencies.deliveryRepository, dependencies.deliveriesUseCase)
-                        }
-                        DeliveriesScreen(viewModel, onBack)
-                    }
-                    AppRoute.RESERVATIONS -> {
-                        val viewModel = viewModel<ReservationsViewModel>(viewModelStoreOwner = entry) {
-                            ReservationsViewModel(dependencies.reservationRepository, dependencies.reservationsUseCase,
-                                dependencies.demoSessionStore.clock)
-                        }
-                        ReservationsScreen(viewModel)
-                    }
-                    AppRoute.MAINTENANCE -> {
-                        val viewModel = viewModel<MaintenanceViewModel>(viewModelStoreOwner = entry) {
-                            MaintenanceViewModel(dependencies.maintenanceRepository, dependencies.maintenanceUseCase,
-                                dependencies.demoSessionStore.clock)
-                        }
-                        MaintenanceScreen(viewModel, onBack)
-                    }
-                    else -> PlaceholderScreen(route, onBack = onBack.takeUnless {
-                        MainTab.entries.any { it.route == route }
-                    })
+        composable(AppRoute.HOME.path) {
+            HomeScreen(
+                viewModel = viewModel { HomeCoordinatorViewModel.create(dependencies) },
+                user = user,
+                onNotifications = { controller.navigate(AppRoute.NOTIFICATIONS.path) { launchSingleTop = true } },
+            ) { action, close ->
+                when (action) {
+                    HomeQuickAction.VISITORS -> VisitorsDestination(dependencies, close)
+                    HomeQuickAction.RESERVATIONS -> ReservationsDestination(dependencies, close)
+                    HomeQuickAction.MAINTENANCE -> MaintenanceDestination(dependencies, close)
+                    HomeQuickAction.DELIVERIES -> DeliveriesDestination(dependencies, close)
                 }
+            }
+        }
+        composable(AppRoute.NOTIFICATIONS.path) {
+            NotificationsScreen(
+                viewModel = viewModel { NotificationsViewModel(dependencies.notificationRepository) },
+                onClose = { controller.popBackStack() },
+            )
+        }
+        composable(AppRoute.PROFILE.path) { ProfileScreen(dependencies) }
+        composable(AppRoute.VISITORS.path) { VisitorsDestination(dependencies) { controller.popBackStack() } }
+        composable(AppRoute.DELIVERIES.path) { DeliveriesDestination(dependencies) { controller.popBackStack() } }
+        composable(AppRoute.RESERVATIONS.path) { ReservationsDestination(dependencies) }
+        composable(AppRoute.MAINTENANCE.path) { MaintenanceDestination(dependencies) { controller.popBackStack() } }
+        composable(AppRoute.SERVICES.path) {
+            ServicesScreen { destination ->
+                if (MainTab.entries.any { it.route == destination }) {
+                    controller.navigate(destination.path) {
+                        popUpTo(controller.graph.findStartDestination().id) { saveState = true }
+                        launchSingleTop = true
+                        restoreState = true
+                    }
+                } else {
+                    controller.navigate(destination.path) { launchSingleTop = true }
+                }
+            }
+        }
+        composable(AppRoute.COMMUNITY.path) {
+            CommunityScreen(dependencies.communityRepository, dependencies.apartmentRepository, user)
+        }
+        composable(AppRoute.PAYMENTS.path) {
+            val model = remember(dependencies) { PaymentsViewModel(dependencies.paymentRepository, dependencies.paymentsUseCase) }
+            PaymentsScreen(model) { controller.popBackStack() }
+        }
+        composable(AppRoute.DOCUMENTS.path) { DocumentsScreen(dependencies.documentRepository) { controller.popBackStack() } }
+        composable(AppRoute.CONCIERGE.path) { ConciergeScreen { controller.popBackStack() } }
+        composable(AppRoute.EMERGENCY.path) { EmergencyScreen { controller.popBackStack() } }
+        AppRoute.entries.filterNot {
+            it in listOf(AppRoute.AUTHENTICATION, AppRoute.HOME, AppRoute.NOTIFICATIONS, AppRoute.PROFILE,
+                AppRoute.VISITORS, AppRoute.DELIVERIES, AppRoute.RESERVATIONS, AppRoute.MAINTENANCE, AppRoute.SERVICES,
+                AppRoute.COMMUNITY, AppRoute.PAYMENTS, AppRoute.DOCUMENTS, AppRoute.CONCIERGE, AppRoute.EMERGENCY)
+        }.forEach { route ->
+            composable(route.path) {
+                PlaceholderScreen(
+                    route,
+                    onBack = if (MainTab.entries.any { it.route == route }) null else {
+                        { controller.popBackStack(); Unit }
+                    },
+                )
             }
         }
     }
@@ -195,6 +201,34 @@ private fun ColumnScope.MainNavigation(dependencies: DependencyContainer) {
             }
         })
     }
+}
+
+@Composable
+private fun VisitorsDestination(dependencies: DependencyContainer, onClose: () -> Unit) {
+    VisitorsScreen(viewModel {
+        VisitorsViewModel(dependencies.visitorRepository, dependencies.visitorsUseCase, dependencies.demoSessionStore.clock)
+    }, onClose)
+}
+
+@Composable
+private fun DeliveriesDestination(dependencies: DependencyContainer, onClose: () -> Unit) {
+    DeliveriesScreen(viewModel {
+        DeliveriesViewModel(dependencies.deliveryRepository, dependencies.deliveriesUseCase)
+    }, onClose)
+}
+
+@Composable
+private fun ReservationsDestination(dependencies: DependencyContainer, onClose: (() -> Unit)? = null) {
+    ReservationsScreen(viewModel {
+        ReservationsViewModel(dependencies.reservationRepository, dependencies.reservationsUseCase, dependencies.demoSessionStore.clock)
+    }, onClose)
+}
+
+@Composable
+private fun MaintenanceDestination(dependencies: DependencyContainer, onClose: () -> Unit) {
+    MaintenanceScreen(viewModel {
+        MaintenanceViewModel(dependencies.maintenanceRepository, dependencies.maintenanceUseCase, dependencies.demoSessionStore.clock)
+    }, onClose)
 }
 
 @Composable
