@@ -19,6 +19,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -44,7 +45,12 @@ import com.condohub.android.design.CondoTheme
 import com.condohub.android.design.CondoTypography
 import com.condohub.android.design.CornerRadius
 import com.condohub.android.design.IconBadge
+import com.condohub.android.design.SecondaryButton
 import com.condohub.android.design.Spacing
+import com.condohub.android.features.deliveries.DeliveriesScreen
+import com.condohub.android.features.deliveries.DeliveriesViewModel
+import com.condohub.android.features.visitors.VisitorsScreen
+import com.condohub.android.features.visitors.VisitorsViewModel
 import com.condohub.android.services.DependencyContainer
 
 enum class AppRoute(val path: String, @StringRes val title: Int) {
@@ -76,15 +82,15 @@ enum class MainTab(val route: AppRoute, val icon: ImageVector) {
 @Composable
 fun AppRoot(dependencies: DependencyContainer) {
     val auth by dependencies.authService.state.collectAsStateWithLifecycle()
-    CondoHubShell(isAuthenticated = auth.isAuthenticated)
+    CondoHubShell(isAuthenticated = auth.isAuthenticated, dependencies = dependencies)
 }
 
 @Composable
-internal fun CondoHubShell(isAuthenticated: Boolean) {
+internal fun CondoHubShell(isAuthenticated: Boolean, dependencies: DependencyContainer) {
     AppPageBackground {
         Column(Modifier.fillMaxSize().safeDrawingPadding()) {
             if (isAuthenticated) {
-                MainNavigation()
+                MainNavigation(dependencies)
             } else {
                 val controller = rememberNavController()
                 NavHost(controller, startDestination = AppRoute.AUTHENTICATION.path, Modifier.fillMaxSize()) {
@@ -96,7 +102,7 @@ internal fun CondoHubShell(isAuthenticated: Boolean) {
 }
 
 @Composable
-private fun ColumnScope.MainNavigation() {
+private fun ColumnScope.MainNavigation(dependencies: DependencyContainer) {
     val controller = rememberNavController()
     val backStack by controller.currentBackStackEntryAsState()
     val currentRoute = backStack?.destination?.route
@@ -104,12 +110,31 @@ private fun ColumnScope.MainNavigation() {
     NavHost(controller, startDestination = AppRoute.HOME.path, Modifier.weight(1f)) {
         AppRoute.entries.filterNot { it == AppRoute.AUTHENTICATION }.forEach { route ->
             composable(route.path) {
-                PlaceholderScreen(
-                    route,
-                    onBack = if (MainTab.entries.any { it.route == route }) null else {
-                        { controller.popBackStack(); Unit }
-                    },
-                )
+                val onBack: () -> Unit = { controller.popBackStack() }
+                when (route) {
+                    AppRoute.VISITORS -> {
+                        val viewModel = remember(dependencies) {
+                            VisitorsViewModel(dependencies.visitorRepository, dependencies.visitorsUseCase,
+                                dependencies.demoSessionStore.clock)
+                        }
+                        VisitorsScreen(viewModel, onBack)
+                    }
+                    AppRoute.DELIVERIES -> {
+                        val viewModel = remember(dependencies) {
+                            DeliveriesViewModel(dependencies.deliveryRepository, dependencies.deliveriesUseCase)
+                        }
+                        DeliveriesScreen(viewModel, onBack)
+                    }
+                    AppRoute.SERVICES -> PlaceholderScreen(route) {
+                        SecondaryButton(stringResource(AppRoute.VISITORS.title),
+                            { controller.navigate(AppRoute.VISITORS.path) })
+                        SecondaryButton(stringResource(AppRoute.DELIVERIES.title),
+                            { controller.navigate(AppRoute.DELIVERIES.path) })
+                    }
+                    else -> PlaceholderScreen(route, onBack = onBack.takeUnless {
+                        MainTab.entries.any { it.route == route }
+                    })
+                }
             }
         }
     }
@@ -164,7 +189,9 @@ fun MainTabBar(selected: MainTab, onSelected: (MainTab) -> Unit, modifier: Modif
 }
 
 @Composable
-private fun PlaceholderScreen(route: AppRoute, onBack: (() -> Unit)? = null) {
+private fun PlaceholderScreen(
+    route: AppRoute, onBack: (() -> Unit)? = null, actions: @Composable ColumnScope.() -> Unit = {},
+) {
     val title = stringResource(route.title)
     val icon = MainTab.entries.find { it.route == route }?.icon ?: Icons.Filled.Home
     Column(
@@ -185,5 +212,6 @@ private fun PlaceholderScreen(route: AppRoute, onBack: (() -> Unit)? = null) {
                     style = CondoTypography.callout)
             }
         }
+        actions()
     }
 }
