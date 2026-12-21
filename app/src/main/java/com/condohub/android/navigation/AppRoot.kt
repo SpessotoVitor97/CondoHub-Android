@@ -144,6 +144,7 @@ private fun ColumnScope.MainNavigation(dependencies: DependencyContainer, user: 
                 viewModel = viewModel { HomeCoordinatorViewModel.create(dependencies) },
                 user = user,
                 onNotifications = { controller.navigate(AppRoute.NOTIFICATIONS.path) { launchSingleTop = true } },
+                clock = dependencies.facilityClock,
             ) { action, close ->
                 when (action) {
                     HomeQuickAction.VISITORS -> VisitorsDestination(dependencies, loadApartments, close)
