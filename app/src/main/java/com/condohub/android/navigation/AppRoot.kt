@@ -3,9 +3,11 @@ package com.condohub.android.navigation
 import androidx.annotation.StringRes
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.CalendarToday
@@ -45,15 +47,20 @@ import com.condohub.android.design.CondoTheme
 import com.condohub.android.design.CondoTypography
 import com.condohub.android.design.CornerRadius
 import com.condohub.android.design.IconBadge
+import com.condohub.android.design.SecondaryButton
 import com.condohub.android.design.Spacing
 import com.condohub.android.domain.User
 import com.condohub.android.features.authentication.AuthenticationScreen
+import com.condohub.android.features.deliveries.DeliveriesScreen
+import com.condohub.android.features.deliveries.DeliveriesViewModel
 import com.condohub.android.features.home.HomeCoordinatorViewModel
 import com.condohub.android.features.home.HomeQuickAction
 import com.condohub.android.features.home.HomeScreen
 import com.condohub.android.features.notifications.NotificationsScreen
 import com.condohub.android.features.notifications.NotificationsViewModel
 import com.condohub.android.features.profile.ProfileScreen
+import com.condohub.android.features.visitors.VisitorsScreen
+import com.condohub.android.features.visitors.VisitorsViewModel
 import com.condohub.android.services.DependencyContainer
 
 enum class AppRoute(val path: String, @StringRes val title: Int) {
@@ -117,13 +124,12 @@ private fun ColumnScope.MainNavigation(dependencies: DependencyContainer, user: 
                 user = user,
                 onNotifications = { controller.navigate(AppRoute.NOTIFICATIONS.path) { launchSingleTop = true } },
             ) { action, close ->
-                val route = when (action) {
-                    HomeQuickAction.VISITORS -> AppRoute.VISITORS
-                    HomeQuickAction.RESERVATIONS -> AppRoute.RESERVATIONS
-                    HomeQuickAction.MAINTENANCE -> AppRoute.MAINTENANCE
-                    HomeQuickAction.DELIVERIES -> AppRoute.DELIVERIES
+                when (action) {
+                    HomeQuickAction.VISITORS -> VisitorsDestination(dependencies, close)
+                    HomeQuickAction.RESERVATIONS -> PlaceholderScreen(AppRoute.RESERVATIONS, onBack = close)
+                    HomeQuickAction.MAINTENANCE -> PlaceholderScreen(AppRoute.MAINTENANCE, onBack = close)
+                    HomeQuickAction.DELIVERIES -> DeliveriesDestination(dependencies, close)
                 }
-                PlaceholderScreen(route, onBack = close)
             }
         }
         composable(AppRoute.NOTIFICATIONS.path) {
@@ -133,8 +139,17 @@ private fun ColumnScope.MainNavigation(dependencies: DependencyContainer, user: 
             )
         }
         composable(AppRoute.PROFILE.path) { ProfileScreen(dependencies) }
+        composable(AppRoute.VISITORS.path) { VisitorsDestination(dependencies) { controller.popBackStack() } }
+        composable(AppRoute.DELIVERIES.path) { DeliveriesDestination(dependencies) { controller.popBackStack() } }
+        composable(AppRoute.SERVICES.path) {
+            PlaceholderScreen(AppRoute.SERVICES) {
+                SecondaryButton(stringResource(AppRoute.VISITORS.title), { controller.navigate(AppRoute.VISITORS.path) })
+                SecondaryButton(stringResource(AppRoute.DELIVERIES.title), { controller.navigate(AppRoute.DELIVERIES.path) })
+            }
+        }
         AppRoute.entries.filterNot {
-            it in listOf(AppRoute.AUTHENTICATION, AppRoute.HOME, AppRoute.NOTIFICATIONS, AppRoute.PROFILE)
+            it in listOf(AppRoute.AUTHENTICATION, AppRoute.HOME, AppRoute.NOTIFICATIONS, AppRoute.PROFILE,
+                AppRoute.VISITORS, AppRoute.DELIVERIES, AppRoute.SERVICES)
         }.forEach { route ->
             composable(route.path) {
                 PlaceholderScreen(
@@ -155,6 +170,20 @@ private fun ColumnScope.MainNavigation(dependencies: DependencyContainer, user: 
             }
         })
     }
+}
+
+@Composable
+private fun VisitorsDestination(dependencies: DependencyContainer, onClose: () -> Unit) {
+    VisitorsScreen(viewModel {
+        VisitorsViewModel(dependencies.visitorRepository, dependencies.visitorsUseCase, dependencies.demoSessionStore.clock)
+    }, onClose)
+}
+
+@Composable
+private fun DeliveriesDestination(dependencies: DependencyContainer, onClose: () -> Unit) {
+    DeliveriesScreen(viewModel {
+        DeliveriesViewModel(dependencies.deliveryRepository, dependencies.deliveriesUseCase)
+    }, onClose)
 }
 
 @Composable
@@ -197,11 +226,14 @@ fun MainTabBar(selected: MainTab, onSelected: (MainTab) -> Unit, modifier: Modif
 }
 
 @Composable
-private fun PlaceholderScreen(route: AppRoute, onBack: (() -> Unit)? = null) {
+private fun PlaceholderScreen(
+    route: AppRoute, onBack: (() -> Unit)? = null, actions: @Composable ColumnScope.() -> Unit = {},
+) {
     val title = stringResource(route.title)
     val icon = MainTab.entries.find { it.route == route }?.icon ?: Icons.Filled.Home
     Column(
-        Modifier.fillMaxSize().padding(horizontal = Spacing.page, vertical = Spacing.lg).testTag("screen.${route.path}"),
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+            .padding(horizontal = Spacing.page, vertical = Spacing.lg).testTag("screen.${route.path}"),
         verticalArrangement = Arrangement.spacedBy(Spacing.lg),
     ) {
         if (onBack != null) {
@@ -218,5 +250,6 @@ private fun PlaceholderScreen(route: AppRoute, onBack: (() -> Unit)? = null) {
                     style = CondoTypography.callout)
             }
         }
+        actions()
     }
 }
