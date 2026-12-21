@@ -52,7 +52,11 @@ import com.condohub.android.design.Spacing
 import com.condohub.android.features.authentication.AuthenticationScreen
 import com.condohub.android.features.deliveries.DeliveriesScreen
 import com.condohub.android.features.deliveries.DeliveriesViewModel
+import com.condohub.android.features.maintenance.MaintenanceScreen
+import com.condohub.android.features.maintenance.MaintenanceViewModel
 import com.condohub.android.features.profile.ProfileScreen
+import com.condohub.android.features.reservations.ReservationsScreen
+import com.condohub.android.features.reservations.ReservationsViewModel
 import com.condohub.android.features.visitors.VisitorsScreen
 import com.condohub.android.features.visitors.VisitorsViewModel
 import com.condohub.android.services.DependencyContainer
@@ -130,11 +134,27 @@ private fun ColumnScope.MainNavigation(dependencies: DependencyContainer) {
                         }
                         DeliveriesScreen(viewModel, onBack)
                     }
+                    AppRoute.RESERVATIONS -> {
+                        val viewModel = viewModel<ReservationsViewModel>(viewModelStoreOwner = entry) {
+                            ReservationsViewModel(dependencies.reservationRepository, dependencies.reservationsUseCase,
+                                dependencies.demoSessionStore.clock)
+                        }
+                        ReservationsScreen(viewModel)
+                    }
+                    AppRoute.MAINTENANCE -> {
+                        val viewModel = viewModel<MaintenanceViewModel>(viewModelStoreOwner = entry) {
+                            MaintenanceViewModel(dependencies.maintenanceRepository, dependencies.maintenanceUseCase,
+                                dependencies.demoSessionStore.clock)
+                        }
+                        MaintenanceScreen(viewModel, onBack)
+                    }
                     AppRoute.SERVICES -> PlaceholderScreen(route) {
                         SecondaryButton(stringResource(AppRoute.VISITORS.title),
                             { controller.navigate(AppRoute.VISITORS.path) })
                         SecondaryButton(stringResource(AppRoute.DELIVERIES.title),
                             { controller.navigate(AppRoute.DELIVERIES.path) })
+                        SecondaryButton(stringResource(AppRoute.MAINTENANCE.title),
+                            { controller.navigate(AppRoute.MAINTENANCE.path) })
                     }
                     else -> PlaceholderScreen(route, onBack = onBack.takeUnless {
                         MainTab.entries.any { it.route == route }

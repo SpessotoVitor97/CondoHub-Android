@@ -1,0 +1,52 @@
+package com.condohub.android.features.reservations
+
+import androidx.lifecycle.ViewModel
+import com.condohub.android.domain.*
+import java.time.Clock
+import java.time.LocalDate
+
+internal class ReservationsViewModel(
+    private val repository: ReservationRepository,
+    private val useCase: ReservationsUseCase,
+    private val clock: Clock,
+) : ViewModel() {
+    suspend fun reservations() = repository.getReservations()
+
+    fun upcoming(reservations: List<Reservation>) = useCase.getUpcomingReservations(reservations)
+    fun history(reservations: List<Reservation>) = useCase.getReservationHistory(reservations)
+
+    val today: LocalDate get() = LocalDate.now(clock)
+
+    fun initialDay(reservations: List<Reservation>): LocalDate =
+        upcoming(reservations).firstOrNull()?.date?.atZone(clock.zone)?.toLocalDate() ?: today
+
+    fun startTimes(area: ReservationArea) = useCase.getAvailableTimeSlots(area)
+
+    fun endTimes(area: ReservationArea, start: String) =
+        startTimes(area).filter { it > start } + area.openingHours.substringAfter(" - ")
+
+    suspend fun isAvailable(area: ReservationArea, day: LocalDate, start: String, end: String): Boolean =
+        day >= today && start in startTimes(area) && end in endTimes(area, start) &&
+            repository.checkAvailability(area, day.atStartOfDay(clock.zone).toInstant(), start, end)
+
+    suspend fun create(area: ReservationArea, day: LocalDate, start: String, end: String): Reservation {
+        if (!isAvailable(area, day, start, end)) {
+            throw AppError.Validation("O horário selecionado não está disponível.")
+        }
+        return repository.createReservation(Reservation(
+            area = area,
+            date = day.atStartOfDay(clock.zone).toInstant(),
+            startTime = start,
+            endTime = end,
+            status = ReservationStatus.CONFIRMED,
+            reservationCode = "",
+            fee = area.fee,
+        ))
+    }
+
+    fun canCancel(reservation: Reservation) = reservation.isUpcoming(clock.instant(), clock.zone)
+
+    suspend fun cancel(reservation: Reservation) {
+        if (canCancel(reservation)) repository.cancelReservation(reservation.id)
+    }
+}
