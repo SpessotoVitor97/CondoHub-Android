@@ -32,6 +32,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -45,6 +46,12 @@ import com.condohub.android.design.CondoTypography
 import com.condohub.android.design.CornerRadius
 import com.condohub.android.design.IconBadge
 import com.condohub.android.design.Spacing
+import com.condohub.android.domain.User
+import com.condohub.android.features.home.HomeCoordinatorViewModel
+import com.condohub.android.features.home.HomeQuickAction
+import com.condohub.android.features.home.HomeScreen
+import com.condohub.android.features.notifications.NotificationsScreen
+import com.condohub.android.features.notifications.NotificationsViewModel
 import com.condohub.android.services.DependencyContainer
 
 enum class AppRoute(val path: String, @StringRes val title: Int) {
@@ -76,15 +83,15 @@ enum class MainTab(val route: AppRoute, val icon: ImageVector) {
 @Composable
 fun AppRoot(dependencies: DependencyContainer) {
     val auth by dependencies.authService.state.collectAsStateWithLifecycle()
-    CondoHubShell(isAuthenticated = auth.isAuthenticated)
+    CondoHubShell(dependencies, auth.isAuthenticated, auth.currentUser)
 }
 
 @Composable
-internal fun CondoHubShell(isAuthenticated: Boolean) {
+internal fun CondoHubShell(dependencies: DependencyContainer, isAuthenticated: Boolean, user: User?) {
     AppPageBackground {
         Column(Modifier.fillMaxSize().safeDrawingPadding()) {
             if (isAuthenticated) {
-                MainNavigation()
+                MainNavigation(dependencies, user)
             } else {
                 val controller = rememberNavController()
                 NavHost(controller, startDestination = AppRoute.AUTHENTICATION.path, Modifier.fillMaxSize()) {
@@ -96,13 +103,34 @@ internal fun CondoHubShell(isAuthenticated: Boolean) {
 }
 
 @Composable
-private fun ColumnScope.MainNavigation() {
+private fun ColumnScope.MainNavigation(dependencies: DependencyContainer, user: User?) {
     val controller = rememberNavController()
     val backStack by controller.currentBackStackEntryAsState()
     val currentRoute = backStack?.destination?.route
     val selected = MainTab.entries.firstOrNull { it.route.path == currentRoute }
     NavHost(controller, startDestination = AppRoute.HOME.path, Modifier.weight(1f)) {
-        AppRoute.entries.filterNot { it == AppRoute.AUTHENTICATION }.forEach { route ->
+        composable(AppRoute.HOME.path) {
+            HomeScreen(
+                viewModel = viewModel { HomeCoordinatorViewModel.create(dependencies) },
+                user = user,
+                onNotifications = { controller.navigate(AppRoute.NOTIFICATIONS.path) { launchSingleTop = true } },
+            ) { action, close ->
+                val route = when (action) {
+                    HomeQuickAction.VISITORS -> AppRoute.VISITORS
+                    HomeQuickAction.RESERVATIONS -> AppRoute.RESERVATIONS
+                    HomeQuickAction.MAINTENANCE -> AppRoute.MAINTENANCE
+                    HomeQuickAction.DELIVERIES -> AppRoute.DELIVERIES
+                }
+                PlaceholderScreen(route, onBack = close)
+            }
+        }
+        composable(AppRoute.NOTIFICATIONS.path) {
+            NotificationsScreen(
+                viewModel = viewModel { NotificationsViewModel(dependencies.notificationRepository) },
+                onClose = { controller.popBackStack() },
+            )
+        }
+        AppRoute.entries.filterNot { it in listOf(AppRoute.AUTHENTICATION, AppRoute.HOME, AppRoute.NOTIFICATIONS) }.forEach { route ->
             composable(route.path) {
                 PlaceholderScreen(
                     route,
