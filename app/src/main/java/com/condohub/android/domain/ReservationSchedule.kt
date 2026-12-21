@@ -1,5 +1,6 @@
 package com.condohub.android.domain
 
+import java.time.Clock
 import java.time.Instant
 import java.time.ZoneId
 
@@ -22,6 +23,24 @@ object ReservationSchedule {
 
     fun history(reservations: List<Reservation>, asOf: Instant, zone: ZoneId = ZoneId.systemDefault()) =
         reservations.filterNot { it.isUpcoming(asOf, zone) }.sortedByDescending { it.startDate(zone) }
+
+    fun isAvailable(
+        reservations: List<Reservation>, area: ReservationArea, day: Instant,
+        startTime: String, endTime: String, clock: Clock,
+    ): Boolean {
+        val start = minutesSinceMidnight(startTime) ?: return false
+        val end = minutesSinceMidnight(endTime) ?: return false
+        val (opens, closes) = area.openingHours.split(" - ").map { checkNotNull(minutesSinceMidnight(it)) }
+        if (start >= end || start < opens || end > closes) return false
+        val zone = clock.zone
+        if (checkNotNull(date(day, startTime, zone)) < clock.instant()) return false
+        return reservations.none { existing ->
+            existing.area == area && existing.date.atZone(zone).toLocalDate() == day.atZone(zone).toLocalDate() &&
+                (existing.status == ReservationStatus.CONFIRMED || existing.status == ReservationStatus.PENDING) &&
+                minutesSinceMidnight(existing.startTime)?.let { it < end } == true &&
+                minutesSinceMidnight(existing.endTime)?.let { start < it } == true
+        }
+    }
 }
 
 fun Reservation.startDate(zone: ZoneId = ZoneId.systemDefault()): Instant =

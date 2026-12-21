@@ -6,16 +6,22 @@ Android port of [CondoHub](https://github.com/SpessotoVitor97/CondoHub), built w
 
 Use JDK 17, Android SDK Platform 35 and Build Tools 35.0.0. Set `ANDROID_HOME` to your SDK directory or open the project in Android Studio.
 
+Start the local backend from [CondoHub-API PR #1](https://github.com/SpessotoVitor97/CondoHub-API/pull/1) with `docker compose up --build -d --wait`. The debug app defaults to `http://10.0.2.2:8080` (emulator-to-host loopback). To use another server, pass `-PcondohubApiBaseUrl=https://your-api-host` at build time. Non-debug builds require an HTTPS URL; local HTTP is for debug only.
+
 ```sh
 ./gradlew testDebugUnitTest assembleDebug lint
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
 
-The app starts in the signed-in demo on **Início**. All five tabs lead to placeholders; feature screens and onboarding come next. The demo uses an in-memory, date-relative baseline for predictable scenarios. The original iOS JSON fixtures are bundled separately under `app/src/main/assets/mockdata` and decoded by `MockDataAssets`.
+On first launch, sign in with the resident demo account from the backend README. The app restores an unexpired session after a relaunch and clears it on sign-out or an authenticated HTTP 401. The API issues one-hour tokens and offers no refresh endpoint.
+
+The app reads its home, visitors, deliveries, reservations, maintenance, payments, documents, notifications, community, profile and apartment data from the API. Resident writes are supported for visitors, reservations, maintenance, community posts, and reading announcements and notifications. Profile apartment data includes household members, pets and vehicles. Reservation availability checks only the records visible to the signed-in account; this API does not expose building-wide availability to residents.
+
+API accounts are provisioned by administrators, so the existing sign-up screen cannot create a live account. Delivery pickup requires a staff or administrator account. Checkout remains an explicitly local simulation, not a payment or server update. Concierge actions, push delivery, and document download remain placeholders; emergency calling stays device-local. The API's administrative screens and messages have no equivalent in the Android baseline.
 
 ## Foundation entry points
 
 - `navigation/AppRoot.kt`: authentication gate, tab bar and screen routes.
 - `design/`: shared Compose components and light/dark theme tokens.
-- `domain/`, `data/` and `services/DependencyContainer.kt`: models, repository contracts, mock implementations, use cases and dependency wiring.
+- `domain/`, `data/` and `services/DependencyContainer.kt`: models, repository contracts, API adapters, demo test doubles and dependency wiring.
 - `res/values/strings.xml`: Brazilian Portuguese is the default language.

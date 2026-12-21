@@ -20,6 +20,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -48,6 +49,7 @@ import com.condohub.android.design.CondoTheme
 import com.condohub.android.design.CondoTypography
 import com.condohub.android.design.CornerRadius
 import com.condohub.android.design.IconBadge
+import com.condohub.android.design.LoadingView
 import com.condohub.android.design.Spacing
 import com.condohub.android.domain.User
 import com.condohub.android.features.authentication.AuthenticationScreen
@@ -103,7 +105,12 @@ enum class MainTab(val route: AppRoute, val icon: ImageVector) {
 @Composable
 fun AppRoot(dependencies: DependencyContainer) {
     val auth by dependencies.authService.state.collectAsStateWithLifecycle()
-    CondoHubShell(dependencies, auth.isAuthenticated, auth.currentUser)
+    LaunchedEffect(dependencies) { dependencies.authService.restoreAuthentication() }
+    if (auth.isRestoring) {
+        AppPageBackground { LoadingView() }
+    } else {
+        CondoHubShell(dependencies, auth.isAuthenticated, auth.currentUser)
+    }
 }
 
 @Composable
@@ -206,7 +213,7 @@ private fun ColumnScope.MainNavigation(dependencies: DependencyContainer, user: 
 @Composable
 private fun VisitorsDestination(dependencies: DependencyContainer, onClose: () -> Unit) {
     VisitorsScreen(viewModel {
-        VisitorsViewModel(dependencies.visitorRepository, dependencies.visitorsUseCase, dependencies.demoSessionStore.clock)
+        VisitorsViewModel(dependencies.visitorRepository, dependencies.visitorsUseCase, dependencies.clock)
     }, onClose)
 }
 
@@ -220,14 +227,14 @@ private fun DeliveriesDestination(dependencies: DependencyContainer, onClose: ()
 @Composable
 private fun ReservationsDestination(dependencies: DependencyContainer, onClose: (() -> Unit)? = null) {
     ReservationsScreen(viewModel {
-        ReservationsViewModel(dependencies.reservationRepository, dependencies.reservationsUseCase, dependencies.demoSessionStore.clock)
+        ReservationsViewModel(dependencies.reservationRepository, dependencies.reservationsUseCase, dependencies.clock)
     }, onClose)
 }
 
 @Composable
 private fun MaintenanceDestination(dependencies: DependencyContainer, onClose: () -> Unit) {
     MaintenanceScreen(viewModel {
-        MaintenanceViewModel(dependencies.maintenanceRepository, dependencies.maintenanceUseCase, dependencies.demoSessionStore.clock)
+        MaintenanceViewModel(dependencies.maintenanceRepository, dependencies.maintenanceUseCase, dependencies.clock)
     }, onClose)
 }
 

@@ -46,7 +46,7 @@ class DeliveriesViewModel(
         } catch (error: CancellationException) {
             throw error
         } catch (error: Exception) {
-            mutableState.update { it.copy(error = AppError.Data("Não foi possível carregar as encomendas")) }
+            mutableState.update { it.copy(error = error as? AppError ?: AppError.Data("Não foi possível carregar as encomendas")) }
         } finally {
             mutableState.update { it.copy(isLoading = false) }
         }

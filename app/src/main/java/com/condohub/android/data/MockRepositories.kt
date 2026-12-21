@@ -100,7 +100,7 @@ class MockReservationRepository(private val store: DemoSessionStore) : Reservati
     override suspend fun getReservation(id: UUID) = getReservations().findRequired { it.id == id }
 
     override suspend fun createReservation(reservation: Reservation) = store.modify { session ->
-        if (!available(session.reservations, reservation.area, reservation.date, reservation.startTime, reservation.endTime)) {
+        if (!ReservationSchedule.isAvailable(session.reservations, reservation.area, reservation.date, reservation.startTime, reservation.endTime, store.clock)) {
             throw AppError.Validation("O horário selecionado não está disponível.")
         }
         val day = store.clock.instant().atZone(store.clock.zone).toLocalDate().format(DateTimeFormatter.BASIC_ISO_DATE)
@@ -116,22 +116,7 @@ class MockReservationRepository(private val store: DemoSessionStore) : Reservati
     override suspend fun getUpcomingReservations() = ReservationSchedule.upcoming(getReservations(), store.clock.instant(), store.clock.zone)
 
     override suspend fun checkAvailability(area: ReservationArea, date: Instant, startTime: String, endTime: String) =
-        available(getReservations(), area, date, startTime, endTime)
-
-    private fun available(reservations: List<Reservation>, area: ReservationArea, date: Instant, startTime: String, endTime: String): Boolean {
-        val start = ReservationSchedule.minutesSinceMidnight(startTime) ?: return false
-        val end = ReservationSchedule.minutesSinceMidnight(endTime) ?: return false
-        val (opens, closes) = area.openingHours.split(" - ").map { checkNotNull(ReservationSchedule.minutesSinceMidnight(it)) }
-        if (start >= end || start < opens || end > closes) return false
-        val zone = store.clock.zone
-        if (checkNotNull(ReservationSchedule.date(date, startTime, zone)) < store.clock.instant()) return false
-        return reservations.none { existing ->
-            existing.area == area && existing.date.atZone(zone).toLocalDate() == date.atZone(zone).toLocalDate() &&
-                (existing.status == ReservationStatus.CONFIRMED || existing.status == ReservationStatus.PENDING) &&
-                ReservationSchedule.minutesSinceMidnight(existing.startTime)?.let { it < end } == true &&
-                ReservationSchedule.minutesSinceMidnight(existing.endTime)?.let { start < it } == true
-        }
-    }
+        ReservationSchedule.isAvailable(getReservations(), area, date, startTime, endTime, store.clock)
 }
 
 class MockUserRepository(private val store: DemoSessionStore) : UserRepository {

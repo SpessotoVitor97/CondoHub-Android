@@ -1,5 +1,6 @@
 package com.condohub.android.features.authentication
 
+import com.condohub.android.domain.AppError
 import com.condohub.android.services.AuthService
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
@@ -114,6 +115,8 @@ internal class AuthenticationFlow(private val authService: AuthService) {
         } catch (cancelled: CancellationException) {
             mutableState.value = AuthenticationState(from)
             throw cancelled
+        } catch (unavailable: AppError.Unavailable) {
+            mutableState.value = AuthenticationState(from, error = unavailable.message)
         } catch (_: Exception) {
             mutableState.value = AuthenticationState(from, error = error)
         }

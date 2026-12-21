@@ -12,7 +12,7 @@ import com.condohub.android.services.DependencyContainer
 
 class CondoHubApplication : Application() {
     val dependencies by lazy {
-        DependencyContainer(MockDataAssets { path -> assets.open(path).bufferedReader().use { it.readText() } })
+        DependencyContainer(this, MockDataAssets { path -> assets.open(path).bufferedReader().use { it.readText() } })
     }
 }
 

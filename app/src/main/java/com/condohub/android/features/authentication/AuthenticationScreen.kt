@@ -33,6 +33,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.condohub.android.BuildConfig
 import com.condohub.android.design.Card
 import com.condohub.android.design.CondoTheme
 import com.condohub.android.design.CondoTypography
@@ -103,10 +104,16 @@ private fun Welcome(onContinue: () -> Unit) {
     IconBadge(Icons.Default.Apartment, CondoTheme.colors.brandPrimary, size = 100.dp)
     AuthHeading("CondoHub", "Seu condomínio na palma da mão", prominent = true)
     Card(Modifier.fillMaxWidth()) {
-        Text("Conta demonstração disponível", style = CondoTypography.headline)
-        Spacer(Modifier.height(Spacing.sm))
-        Text("E-mail: resident@condohub.app", style = CondoTypography.subheadline)
-        Text("Senha: Demo1234", style = CondoTypography.subheadline)
+        if (BuildConfig.DEBUG && BuildConfig.API_BASE_URL.trimEnd('/') == "http://10.0.2.2:8080") {
+            Text("Conta demonstração disponível", style = CondoTypography.headline)
+            Spacer(Modifier.height(Spacing.sm))
+            Text("E-mail: resident@condohub.example", style = CondoTypography.subheadline)
+            Text("Senha: CondoHubLocal123", style = CondoTypography.subheadline)
+        } else {
+            Text("Conta do condomínio", style = CondoTypography.headline)
+            Spacer(Modifier.height(Spacing.sm))
+            Text("Use a conta fornecida pela administração.", style = CondoTypography.subheadline)
+        }
     }
     PrimaryButton("Começar", onContinue, Modifier.testTag("welcome.continue"))
 }

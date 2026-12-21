@@ -1,27 +1,53 @@
 package com.condohub.android.services
 
+import android.content.Context
+import com.condohub.android.BuildConfig
 import com.condohub.android.data.*
+import com.condohub.android.data.api.*
 import com.condohub.android.domain.*
 import java.time.Clock
 
-class DependencyContainer(
+class DependencyContainer private constructor(
     val mockDataAssets: MockDataAssets,
-    clock: Clock = Clock.systemDefaultZone(),
+    val clock: Clock,
+    backend: Backend?,
 ) {
+    constructor(mockDataAssets: MockDataAssets, clock: Clock = Clock.systemDefaultZone()) :
+        this(mockDataAssets, clock, null)
+
+    constructor(context: Context, mockDataAssets: MockDataAssets, clock: Clock = Clock.systemDefaultZone()) :
+        this(mockDataAssets, clock, Backend(context.applicationContext, clock))
+
+    internal val usesApi = backend != null
     val demoSessionStore = DemoSessionStore(clock)
     private val mockUserRepository = MockUserRepository(demoSessionStore)
-    val userRepository: UserRepository = mockUserRepository
-    val apartmentRepository: ApartmentRepository = MockApartmentRepository(demoSessionStore)
-    val visitorRepository: VisitorRepository = MockVisitorRepository(demoSessionStore)
-    val deliveryRepository: DeliveryRepository = MockDeliveryRepository(demoSessionStore)
-    val maintenanceRepository: MaintenanceRepository = MockMaintenanceRepository(demoSessionStore)
-    val paymentRepository: PaymentRepository = MockPaymentRepository(demoSessionStore)
-    val reservationRepository: ReservationRepository = MockReservationRepository(demoSessionStore)
-    val announcementRepository: AnnouncementRepository = MockAnnouncementRepository(demoSessionStore)
-    val documentRepository: DocumentRepository = MockDocumentRepository(demoSessionStore)
-    val notificationRepository: NotificationRepository = MockNotificationRepository(demoSessionStore)
-    val communityRepository: CommunityRepository = MockCommunityRepository(demoSessionStore)
-    val authService = AuthService(userRepository, AuthState(demoSessionStore.state.value.currentUser, true))
+    private val apiPayments = backend?.let { ApiPaymentRepository(it.api, clock, it.session::user) }
+    private val apiUsers = backend?.let { ApiUserRepository(it.api, it.session) }
+    val userRepository: UserRepository = apiUsers ?: mockUserRepository
+    val apartmentRepository: ApartmentRepository =
+        backend?.let { ApiApartmentRepository(it.api, it.session::user) } ?: MockApartmentRepository(demoSessionStore)
+    val visitorRepository: VisitorRepository =
+        backend?.let { ApiVisitorRepository(it.api, clock, it.session::user) } ?: MockVisitorRepository(demoSessionStore)
+    val deliveryRepository: DeliveryRepository =
+        backend?.let { ApiDeliveryRepository(it.api, clock, it.session::user) } ?: MockDeliveryRepository(demoSessionStore)
+    val maintenanceRepository: MaintenanceRepository =
+        backend?.let { ApiMaintenanceRepository(it.api, it.session::user) } ?: MockMaintenanceRepository(demoSessionStore)
+    val paymentRepository: PaymentRepository = apiPayments ?: MockPaymentRepository(demoSessionStore)
+    val reservationRepository: ReservationRepository =
+        backend?.let { ApiReservationRepository(it.api, clock, it.session::user) } ?: MockReservationRepository(demoSessionStore)
+    val announcementRepository: AnnouncementRepository =
+        backend?.let { ApiAnnouncementRepository(it.api) } ?: MockAnnouncementRepository(demoSessionStore)
+    val documentRepository: DocumentRepository =
+        backend?.let { ApiDocumentRepository(it.api) } ?: MockDocumentRepository(demoSessionStore)
+    val notificationRepository: NotificationRepository =
+        backend?.let { ApiNotificationRepository(it.api) } ?: MockNotificationRepository(demoSessionStore)
+    val communityRepository: CommunityRepository =
+        backend?.let { ApiCommunityRepository(it.api, it.session::user) } ?: MockCommunityRepository(demoSessionStore)
+    val authService = if (apiUsers != null) {
+        AuthService(userRepository, AuthState(isRestoring = true), apiUsers::restoreSession)
+    } else {
+        AuthService(userRepository, AuthState(demoSessionStore.state.value.currentUser, true))
+    }
     val notificationService: NotificationService = MockNotificationService(notificationRepository)
     val homeUseCase = HomeUseCase(clock)
     val visitorsUseCase = VisitorsUseCase(clock)
@@ -30,10 +56,27 @@ class DependencyContainer(
     val paymentsUseCase = PaymentsUseCase()
     val reservationsUseCase = ReservationsUseCase(clock)
 
+    init {
+        backend?.session?.onInvalidated = {
+            apiPayments?.clearSimulations()
+            authService.clearAuthentication()
+        }
+    }
+
     fun resetDemoSession() {
+        if (apiPayments != null) {
+            apiPayments.clearSimulations()
+            return
+        }
         demoSessionStore.reset()
         val user = demoSessionStore.state.value.currentUser
         mockUserRepository.restoreDemoUser(user)
         authService.restoreDemoSession(user)
+    }
+
+    private class Backend(context: Context, clock: Clock) {
+        private val baseUrl = BuildConfig.API_BASE_URL.takeIf { BuildConfig.DEBUG || it.startsWith("https://") }.orEmpty()
+        val session = ApiSession(AndroidSessionStorage(context, baseUrl.trimEnd('/')), clock)
+        val api = CondoApi(baseUrl, session::token, session::invalidate)
     }
 }
