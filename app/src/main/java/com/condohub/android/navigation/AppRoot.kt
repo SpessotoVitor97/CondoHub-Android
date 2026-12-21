@@ -21,6 +21,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -47,12 +48,15 @@ import com.condohub.android.design.CondoTheme
 import com.condohub.android.design.CondoTypography
 import com.condohub.android.design.CornerRadius
 import com.condohub.android.design.IconBadge
-import com.condohub.android.design.SecondaryButton
 import com.condohub.android.design.Spacing
 import com.condohub.android.domain.User
 import com.condohub.android.features.authentication.AuthenticationScreen
+import com.condohub.android.features.community.CommunityScreen
+import com.condohub.android.features.concierge.ConciergeScreen
 import com.condohub.android.features.deliveries.DeliveriesScreen
 import com.condohub.android.features.deliveries.DeliveriesViewModel
+import com.condohub.android.features.documents.DocumentsScreen
+import com.condohub.android.features.emergency.EmergencyScreen
 import com.condohub.android.features.home.HomeCoordinatorViewModel
 import com.condohub.android.features.home.HomeQuickAction
 import com.condohub.android.features.home.HomeScreen
@@ -60,9 +64,12 @@ import com.condohub.android.features.maintenance.MaintenanceScreen
 import com.condohub.android.features.maintenance.MaintenanceViewModel
 import com.condohub.android.features.notifications.NotificationsScreen
 import com.condohub.android.features.notifications.NotificationsViewModel
+import com.condohub.android.features.payments.PaymentsScreen
+import com.condohub.android.features.payments.PaymentsViewModel
 import com.condohub.android.features.profile.ProfileScreen
 import com.condohub.android.features.reservations.ReservationsScreen
 import com.condohub.android.features.reservations.ReservationsViewModel
+import com.condohub.android.features.services.ServicesScreen
 import com.condohub.android.features.visitors.VisitorsScreen
 import com.condohub.android.features.visitors.VisitorsViewModel
 import com.condohub.android.services.DependencyContainer
@@ -148,15 +155,32 @@ private fun ColumnScope.MainNavigation(dependencies: DependencyContainer, user: 
         composable(AppRoute.RESERVATIONS.path) { ReservationsDestination(dependencies) }
         composable(AppRoute.MAINTENANCE.path) { MaintenanceDestination(dependencies) { controller.popBackStack() } }
         composable(AppRoute.SERVICES.path) {
-            PlaceholderScreen(AppRoute.SERVICES) {
-                SecondaryButton(stringResource(AppRoute.VISITORS.title), { controller.navigate(AppRoute.VISITORS.path) })
-                SecondaryButton(stringResource(AppRoute.DELIVERIES.title), { controller.navigate(AppRoute.DELIVERIES.path) })
-                SecondaryButton(stringResource(AppRoute.MAINTENANCE.title), { controller.navigate(AppRoute.MAINTENANCE.path) })
+            ServicesScreen { destination ->
+                if (MainTab.entries.any { it.route == destination }) {
+                    controller.navigate(destination.path) {
+                        popUpTo(controller.graph.findStartDestination().id) { saveState = true }
+                        launchSingleTop = true
+                        restoreState = true
+                    }
+                } else {
+                    controller.navigate(destination.path) { launchSingleTop = true }
+                }
             }
         }
+        composable(AppRoute.COMMUNITY.path) {
+            CommunityScreen(dependencies.communityRepository, dependencies.apartmentRepository, user)
+        }
+        composable(AppRoute.PAYMENTS.path) {
+            val model = remember(dependencies) { PaymentsViewModel(dependencies.paymentRepository, dependencies.paymentsUseCase) }
+            PaymentsScreen(model) { controller.popBackStack() }
+        }
+        composable(AppRoute.DOCUMENTS.path) { DocumentsScreen(dependencies.documentRepository) { controller.popBackStack() } }
+        composable(AppRoute.CONCIERGE.path) { ConciergeScreen { controller.popBackStack() } }
+        composable(AppRoute.EMERGENCY.path) { EmergencyScreen { controller.popBackStack() } }
         AppRoute.entries.filterNot {
             it in listOf(AppRoute.AUTHENTICATION, AppRoute.HOME, AppRoute.NOTIFICATIONS, AppRoute.PROFILE,
-                AppRoute.VISITORS, AppRoute.DELIVERIES, AppRoute.RESERVATIONS, AppRoute.MAINTENANCE, AppRoute.SERVICES)
+                AppRoute.VISITORS, AppRoute.DELIVERIES, AppRoute.RESERVATIONS, AppRoute.MAINTENANCE, AppRoute.SERVICES,
+                AppRoute.COMMUNITY, AppRoute.PAYMENTS, AppRoute.DOCUMENTS, AppRoute.CONCIERGE, AppRoute.EMERGENCY)
         }.forEach { route ->
             composable(route.path) {
                 PlaceholderScreen(
@@ -247,9 +271,7 @@ fun MainTabBar(selected: MainTab, onSelected: (MainTab) -> Unit, modifier: Modif
 }
 
 @Composable
-private fun PlaceholderScreen(
-    route: AppRoute, onBack: (() -> Unit)? = null, actions: @Composable ColumnScope.() -> Unit = {},
-) {
+private fun PlaceholderScreen(route: AppRoute, onBack: (() -> Unit)? = null) {
     val title = stringResource(route.title)
     val icon = MainTab.entries.find { it.route == route }?.icon ?: Icons.Filled.Home
     Column(
@@ -271,6 +293,5 @@ private fun PlaceholderScreen(
                     style = CondoTypography.callout)
             }
         }
-        actions()
     }
 }
