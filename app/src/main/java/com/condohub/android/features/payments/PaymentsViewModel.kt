@@ -52,9 +52,14 @@ class PaymentsViewModel(
         mutableState.update { summarize(it.copy(filter = filter), it.payments) }
     }
 
+    internal fun canProcessPayment(payment: Payment) = useCase.canProcessPayment(payment)
+
+    internal fun shouldShowPaymentMethods(checkoutRequested: Boolean, payment: Payment) =
+        checkoutRequested && canProcessPayment(payment)
+
     suspend fun processPayment(id: UUID, method: PaymentMethod) {
         val current = state.value
-        if (current.isProcessing || current.payments.none { it.id == id && useCase.canProcessPayment(it) }) return
+        if (current.isProcessing || current.payments.none { it.id == id && canProcessPayment(it) }) return
 
         mutableState.update { it.copy(isProcessing = true, paymentError = null) }
         try {

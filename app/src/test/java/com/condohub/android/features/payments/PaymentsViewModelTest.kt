@@ -76,6 +76,24 @@ class PaymentsViewModelTest {
         assertNull(viewModel.state.value.receipt)
     }
 
+    @Test fun restoredCheckoutShowsMethodsOnlyForAnUnpaidPayableInvoice() = runTest {
+        val original = viewModel()
+        original.loadPayments()
+        val pending = original.state.value.visiblePayments.first()
+        assertTrue(original.shouldShowPaymentMethods(checkoutRequested = true, payment = pending))
+        assertFalse(original.shouldShowPaymentMethods(checkoutRequested = false, payment = pending))
+        assertTrue(original.shouldShowPaymentMethods(checkoutRequested = true, payment = pending.copy(status = PaymentStatus.OVERDUE)))
+        assertFalse(original.shouldShowPaymentMethods(checkoutRequested = true, payment = pending.copy(status = PaymentStatus.CANCELLED)))
+        original.processPayment(pending.id, PaymentMethod.PIX)
+
+        val restored = viewModel()
+        restored.loadPayments()
+        val paid = restored.state.value.payments.single { it.id == pending.id }
+        assertEquals(PaymentStatus.PAID, paid.status)
+        assertNull(restored.state.value.receipt)
+        assertFalse(restored.shouldShowPaymentMethods(checkoutRequested = true, payment = paid))
+    }
+
     @Test fun rejectedPaymentRemainsPendingAndCanBeRetried() = runTest {
         var reject = true
         val viewModel = viewModel(object : PaymentRepository by repository {

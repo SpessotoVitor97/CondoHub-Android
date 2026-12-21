@@ -103,6 +103,12 @@ fun PaymentsScreen(viewModel: PaymentsViewModel, onBack: () -> Unit) {
         }
     }
     if (selected != null) {
+        val showPaymentMethods = viewModel.shouldShowPaymentMethods(checkout, selected)
+        val sheetTag = when {
+            state.receipt != null -> "payments.receipt"
+            showPaymentMethods -> "payments.methods"
+            else -> "payments.detail"
+        }
         val close = {
             if (!state.isProcessing) {
                 selectedId = null
@@ -114,7 +120,7 @@ fun PaymentsScreen(viewModel: PaymentsViewModel, onBack: () -> Unit) {
             Column(
                 Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
                     .padding(start = Spacing.page, end = Spacing.page, bottom = Spacing.lg)
-                    .testTag(if (checkout) "payments.methods" else "payments.detail"),
+                    .testTag(sheetTag),
                 verticalArrangement = Arrangement.spacedBy(Spacing.md),
             ) {
                 when {
@@ -124,7 +130,7 @@ fun PaymentsScreen(viewModel: PaymentsViewModel, onBack: () -> Unit) {
                         Text(stringResource(R.string.payments_receipt_demo))
                         PrimaryButton(stringResource(R.string.done), close, Modifier.fillMaxWidth().testTag("payments.receipt.done"))
                     }
-                    checkout -> {
+                    showPaymentMethods -> {
                         Text(stringResource(R.string.payments_simulate), style = CondoTypography.sectionTitle)
                         Text(formatter.formatCurrency(selected.amount), style = CondoTypography.largeTitle)
                         Text(stringResource(R.string.payments_demo))
@@ -143,7 +149,7 @@ fun PaymentsScreen(viewModel: PaymentsViewModel, onBack: () -> Unit) {
                     else -> {
                         Text(stringResource(R.string.invoice_details), style = CondoTypography.sectionTitle)
                         Invoice(selected)
-                        if (selected.status == PaymentStatus.PENDING || selected.status == PaymentStatus.OVERDUE) {
+                        if (viewModel.canProcessPayment(selected)) {
                             PrimaryButton(
                                 stringResource(R.string.pay_now), { checkout = true },
                                 Modifier.fillMaxWidth().testTag("payments.pay"),
