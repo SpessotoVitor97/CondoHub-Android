@@ -21,6 +21,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -47,16 +48,22 @@ import com.condohub.android.design.CondoTheme
 import com.condohub.android.design.CondoTypography
 import com.condohub.android.design.CornerRadius
 import com.condohub.android.design.IconBadge
-import com.condohub.android.design.SecondaryButton
 import com.condohub.android.design.Spacing
 import com.condohub.android.features.authentication.AuthenticationScreen
+import com.condohub.android.features.community.CommunityScreen
+import com.condohub.android.features.concierge.ConciergeScreen
 import com.condohub.android.features.deliveries.DeliveriesScreen
 import com.condohub.android.features.deliveries.DeliveriesViewModel
+import com.condohub.android.features.documents.DocumentsScreen
+import com.condohub.android.features.emergency.EmergencyScreen
 import com.condohub.android.features.maintenance.MaintenanceScreen
 import com.condohub.android.features.maintenance.MaintenanceViewModel
+import com.condohub.android.features.payments.PaymentsScreen
+import com.condohub.android.features.payments.PaymentsViewModel
 import com.condohub.android.features.profile.ProfileScreen
 import com.condohub.android.features.reservations.ReservationsScreen
 import com.condohub.android.features.reservations.ReservationsViewModel
+import com.condohub.android.features.services.ServicesScreen
 import com.condohub.android.features.visitors.VisitorsScreen
 import com.condohub.android.features.visitors.VisitorsViewModel
 import com.condohub.android.services.DependencyContainer
@@ -112,6 +119,7 @@ internal fun CondoHubShell(dependencies: DependencyContainer, isAuthenticated: B
 @Composable
 private fun ColumnScope.MainNavigation(dependencies: DependencyContainer) {
     val controller = rememberNavController()
+    val auth by dependencies.authService.state.collectAsStateWithLifecycle()
     val backStack by controller.currentBackStackEntryAsState()
     val currentRoute = backStack?.destination?.route
     val selected = MainTab.entries.firstOrNull { it.route.path == currentRoute }
@@ -120,6 +128,29 @@ private fun ColumnScope.MainNavigation(dependencies: DependencyContainer) {
             composable(route.path) { entry ->
                 val onBack: () -> Unit = { controller.popBackStack() }
                 when (route) {
+                    AppRoute.PAYMENTS -> {
+                        val viewModel = remember(dependencies) {
+                            PaymentsViewModel(dependencies.paymentRepository, dependencies.paymentsUseCase)
+                        }
+                        PaymentsScreen(viewModel, onBack)
+                    }
+                    AppRoute.SERVICES -> ServicesScreen { destination ->
+                        if (MainTab.entries.any { it.route == destination }) {
+                            controller.navigate(destination.path) {
+                                popUpTo(controller.graph.findStartDestination().id) { saveState = true }
+                                launchSingleTop = true
+                                restoreState = true
+                            }
+                        } else {
+                            controller.navigate(destination.path) { launchSingleTop = true }
+                        }
+                    }
+                    AppRoute.COMMUNITY -> CommunityScreen(
+                        dependencies.communityRepository, dependencies.apartmentRepository, auth.currentUser,
+                    )
+                    AppRoute.DOCUMENTS -> DocumentsScreen(dependencies.documentRepository, onBack)
+                    AppRoute.CONCIERGE -> ConciergeScreen(onBack)
+                    AppRoute.EMERGENCY -> EmergencyScreen(onBack)
                     AppRoute.PROFILE -> ProfileScreen(dependencies)
                     AppRoute.VISITORS -> {
                         val viewModel = viewModel<VisitorsViewModel>(viewModelStoreOwner = entry) {
@@ -147,14 +178,6 @@ private fun ColumnScope.MainNavigation(dependencies: DependencyContainer) {
                                 dependencies.demoSessionStore.clock)
                         }
                         MaintenanceScreen(viewModel, onBack)
-                    }
-                    AppRoute.SERVICES -> PlaceholderScreen(route) {
-                        SecondaryButton(stringResource(AppRoute.VISITORS.title),
-                            { controller.navigate(AppRoute.VISITORS.path) })
-                        SecondaryButton(stringResource(AppRoute.DELIVERIES.title),
-                            { controller.navigate(AppRoute.DELIVERIES.path) })
-                        SecondaryButton(stringResource(AppRoute.MAINTENANCE.title),
-                            { controller.navigate(AppRoute.MAINTENANCE.path) })
                     }
                     else -> PlaceholderScreen(route, onBack = onBack.takeUnless {
                         MainTab.entries.any { it.route == route }
@@ -214,9 +237,7 @@ fun MainTabBar(selected: MainTab, onSelected: (MainTab) -> Unit, modifier: Modif
 }
 
 @Composable
-private fun PlaceholderScreen(
-    route: AppRoute, onBack: (() -> Unit)? = null, actions: @Composable ColumnScope.() -> Unit = {},
-) {
+private fun PlaceholderScreen(route: AppRoute, onBack: (() -> Unit)? = null) {
     val title = stringResource(route.title)
     val icon = MainTab.entries.find { it.route == route }?.icon ?: Icons.Filled.Home
     Column(
@@ -238,6 +259,5 @@ private fun PlaceholderScreen(
                     style = CondoTypography.callout)
             }
         }
-        actions()
     }
 }
