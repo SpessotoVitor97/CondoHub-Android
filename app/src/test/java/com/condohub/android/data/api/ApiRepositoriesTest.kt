@@ -171,6 +171,25 @@ class ApiRepositoriesTest {
     }
 
     @Test
+    fun sessionRestoreKeepsValidatedLoginWhenSavingRefreshedProfileFails() = runBlocking {
+        val stored = MemoryStorage()
+        ApiSession(stored, clock).save("saved-token", 3600, Json.parseToJsonElement(profile).jsonObject)
+        val failingStorage = object : SessionStorage by stored {
+            override fun write(session: SavedSession) {
+                throw AppError.Data("Não foi possível salvar a sessão no dispositivo.")
+            }
+        }
+        val session = ApiSession(failingStorage, clock)
+        val users = ApiUserRepository(CondoApi(server.url("/").toString(), session::token), session)
+        reply(profile.replace("Marina", "Marina Silva"))
+
+        assertEquals("Marina Silva", users.restoreSession()?.name)
+        assertEquals("Marina Silva", session.user().name)
+        assertEquals("saved-token", session.token())
+        assertEquals("saved-token", stored.read()?.token)
+    }
+
+    @Test
     fun cancellationDuringStartupValidationPreservesTheSavedSession() = runBlocking {
         val storage = MemoryStorage()
         val session = ApiSession(storage, clock)

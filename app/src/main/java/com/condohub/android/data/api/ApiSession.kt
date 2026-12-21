@@ -45,7 +45,11 @@ internal class ApiSession(private val storage: SessionStorage, private val clock
         val session = current ?: return null
         if (session.token != token || token() == null) return null
         val refreshed = session.copy(profile = profile)
-        storage.write(refreshed)
+        try {
+            storage.write(refreshed)
+        } catch (_: AppError.Data) {
+            // Use the validated profile for this session even if it could not be saved.
+        }
         current = refreshed
         return refreshed.user
     }
