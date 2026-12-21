@@ -56,9 +56,13 @@ import com.condohub.android.features.deliveries.DeliveriesViewModel
 import com.condohub.android.features.home.HomeCoordinatorViewModel
 import com.condohub.android.features.home.HomeQuickAction
 import com.condohub.android.features.home.HomeScreen
+import com.condohub.android.features.maintenance.MaintenanceScreen
+import com.condohub.android.features.maintenance.MaintenanceViewModel
 import com.condohub.android.features.notifications.NotificationsScreen
 import com.condohub.android.features.notifications.NotificationsViewModel
 import com.condohub.android.features.profile.ProfileScreen
+import com.condohub.android.features.reservations.ReservationsScreen
+import com.condohub.android.features.reservations.ReservationsViewModel
 import com.condohub.android.features.visitors.VisitorsScreen
 import com.condohub.android.features.visitors.VisitorsViewModel
 import com.condohub.android.services.DependencyContainer
@@ -126,8 +130,8 @@ private fun ColumnScope.MainNavigation(dependencies: DependencyContainer, user: 
             ) { action, close ->
                 when (action) {
                     HomeQuickAction.VISITORS -> VisitorsDestination(dependencies, close)
-                    HomeQuickAction.RESERVATIONS -> PlaceholderScreen(AppRoute.RESERVATIONS, onBack = close)
-                    HomeQuickAction.MAINTENANCE -> PlaceholderScreen(AppRoute.MAINTENANCE, onBack = close)
+                    HomeQuickAction.RESERVATIONS -> ReservationsDestination(dependencies, close)
+                    HomeQuickAction.MAINTENANCE -> MaintenanceDestination(dependencies, close)
                     HomeQuickAction.DELIVERIES -> DeliveriesDestination(dependencies, close)
                 }
             }
@@ -141,15 +145,18 @@ private fun ColumnScope.MainNavigation(dependencies: DependencyContainer, user: 
         composable(AppRoute.PROFILE.path) { ProfileScreen(dependencies) }
         composable(AppRoute.VISITORS.path) { VisitorsDestination(dependencies) { controller.popBackStack() } }
         composable(AppRoute.DELIVERIES.path) { DeliveriesDestination(dependencies) { controller.popBackStack() } }
+        composable(AppRoute.RESERVATIONS.path) { ReservationsDestination(dependencies) }
+        composable(AppRoute.MAINTENANCE.path) { MaintenanceDestination(dependencies) { controller.popBackStack() } }
         composable(AppRoute.SERVICES.path) {
             PlaceholderScreen(AppRoute.SERVICES) {
                 SecondaryButton(stringResource(AppRoute.VISITORS.title), { controller.navigate(AppRoute.VISITORS.path) })
                 SecondaryButton(stringResource(AppRoute.DELIVERIES.title), { controller.navigate(AppRoute.DELIVERIES.path) })
+                SecondaryButton(stringResource(AppRoute.MAINTENANCE.title), { controller.navigate(AppRoute.MAINTENANCE.path) })
             }
         }
         AppRoute.entries.filterNot {
             it in listOf(AppRoute.AUTHENTICATION, AppRoute.HOME, AppRoute.NOTIFICATIONS, AppRoute.PROFILE,
-                AppRoute.VISITORS, AppRoute.DELIVERIES, AppRoute.SERVICES)
+                AppRoute.VISITORS, AppRoute.DELIVERIES, AppRoute.RESERVATIONS, AppRoute.MAINTENANCE, AppRoute.SERVICES)
         }.forEach { route ->
             composable(route.path) {
                 PlaceholderScreen(
@@ -183,6 +190,20 @@ private fun VisitorsDestination(dependencies: DependencyContainer, onClose: () -
 private fun DeliveriesDestination(dependencies: DependencyContainer, onClose: () -> Unit) {
     DeliveriesScreen(viewModel {
         DeliveriesViewModel(dependencies.deliveryRepository, dependencies.deliveriesUseCase)
+    }, onClose)
+}
+
+@Composable
+private fun ReservationsDestination(dependencies: DependencyContainer, onClose: (() -> Unit)? = null) {
+    ReservationsScreen(viewModel {
+        ReservationsViewModel(dependencies.reservationRepository, dependencies.reservationsUseCase, dependencies.demoSessionStore.clock)
+    }, onClose)
+}
+
+@Composable
+private fun MaintenanceDestination(dependencies: DependencyContainer, onClose: () -> Unit) {
+    MaintenanceScreen(viewModel {
+        MaintenanceViewModel(dependencies.maintenanceRepository, dependencies.maintenanceUseCase, dependencies.demoSessionStore.clock)
     }, onClose)
 }
 
