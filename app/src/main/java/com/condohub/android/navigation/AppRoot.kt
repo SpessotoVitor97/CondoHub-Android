@@ -3,9 +3,11 @@ package com.condohub.android.navigation
 import androidx.annotation.StringRes
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.CalendarToday
@@ -195,7 +197,8 @@ private fun PlaceholderScreen(
     val title = stringResource(route.title)
     val icon = MainTab.entries.find { it.route == route }?.icon ?: Icons.Filled.Home
     Column(
-        Modifier.fillMaxSize().padding(horizontal = Spacing.page, vertical = Spacing.lg).testTag("screen.${route.path}"),
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+            .padding(horizontal = Spacing.page, vertical = Spacing.lg).testTag("screen.${route.path}"),
         verticalArrangement = Arrangement.spacedBy(Spacing.lg),
     ) {
         if (onBack != null) {
