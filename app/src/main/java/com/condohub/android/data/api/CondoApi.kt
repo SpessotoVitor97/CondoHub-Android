@@ -20,6 +20,8 @@ import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
 import java.io.IOException
+import java.time.DateTimeException
+import java.time.ZoneId
 import java.util.concurrent.TimeUnit
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
@@ -43,9 +45,10 @@ internal class CondoApi(
 
     suspend fun <T> list(path: String, map: (JsonObject) -> T): List<T> = buildList {
         val limit = 100
+        val separator = if ('?' in path) '&' else '?'
         for (offset in 0..100_000 step limit) {
             val page = decode {
-                (request(path + "?limit=$limit&offset=$offset") as JsonArray).map { map(it.jsonObject) }
+                (request("$path${separator}limit=$limit&offset=$offset") as JsonArray).map { map(it.jsonObject) }
             }
             addAll(page)
             if (page.size < limit) return@buildList
@@ -75,12 +78,23 @@ internal class CondoApi(
         }
     }
 
+    suspend fun facilityTimeZone(): ZoneId? {
+        val response = request("condo/settings", allowUnavailableSettings = true) ?: return null
+        val zone = decode { response.jsonObject.optional("timeZone") } ?: return null
+        return try {
+            ZoneId.of(zone)
+        } catch (_: DateTimeException) {
+            null
+        }
+    }
+
     private suspend fun request(
         path: String,
         method: String = "GET",
         body: JsonObject? = null,
         authenticated: Boolean = true,
         allowLegacyAvailability: Boolean = false,
+        allowUnavailableSettings: Boolean = false,
     ): JsonElement? {
         val url = base?.resolve("${origin}/api/v1/$path") ?: throw AppError.Network("Endereço da API não configurado.")
         val bearer = if (authenticated) token() ?: throw AppError.Authentication("Sessão ausente.") else null
@@ -91,6 +105,7 @@ internal class CondoApi(
 
         val (status, payload) = send(request.build())
         if (allowLegacyAvailability && (status == 404 || (status == 400 && isLegacyReservationItemError(payload)))) return null
+        if (allowUnavailableSettings && (status == 403 || status == 404)) return null
         return when (status) {
             204 -> null
             in 200..299 -> decode { Json.parseToJsonElement(payload) }

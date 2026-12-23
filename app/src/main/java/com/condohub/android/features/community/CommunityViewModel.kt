@@ -7,6 +7,7 @@ import com.condohub.android.domain.CommunityCategory
 import com.condohub.android.domain.CommunityPost
 import com.condohub.android.domain.CommunityRepository
 import com.condohub.android.domain.User
+import com.condohub.android.domain.UserRole
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -28,6 +29,7 @@ internal class CommunityViewModel(
     private val repository: CommunityRepository,
     private val apartmentRepository: ApartmentRepository,
     private val clock: Clock = Clock.systemDefaultZone(),
+    private val serverDerivesResidentAuthor: Boolean = false,
 ) {
     private val mutableState = MutableStateFlow(CommunityUiState())
     val state = mutableState.asStateFlow()
@@ -50,12 +52,16 @@ internal class CommunityViewModel(
         if (state.value.isRefreshing || state.value.actionInProgress || draft.isBlank()) return false
         mutableState.update { it.copy(actionInProgress = true, publishError = null) }
         return try {
-            val apartment = selectedApartment ?: user.apartmentId?.let { apartmentRepository.getApartment(it) }
+            val authorApartment = when {
+                selectedApartment != null -> selectedApartment.number
+                serverDerivesResidentAuthor && user.role == UserRole.RESIDENT -> ""
+                else -> user.apartmentId?.let { apartmentRepository.getApartment(it) }?.let { "$apartmentLabel ${it.number}" }.orEmpty()
+            }
             val post = repository.createPost(
                 CommunityPost(
                     title = title, body = draft.trim(), category = CommunityCategory.GENERAL,
                     authorName = user.name,
-                    authorApartment = selectedApartment?.number ?: apartment?.let { "$apartmentLabel ${it.number}" }.orEmpty(),
+                    authorApartment = authorApartment,
                     createdAt = clock.instant(),
                     apartmentId = selectedApartment?.id,
                 ),

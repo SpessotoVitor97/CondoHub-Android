@@ -15,10 +15,11 @@ import com.condohub.android.design.CondoTypography
 import com.condohub.android.design.LoadingView
 import com.condohub.android.design.Spacing
 import com.condohub.android.domain.Apartment
+import kotlinx.coroutines.delay
 
 @Composable
 internal fun StaffApartmentPicker(
-    load: suspend () -> List<Apartment>,
+    load: suspend (String) -> List<Apartment>,
     selection: Apartment?,
     onSelect: (Apartment) -> Unit,
     enabled: Boolean,
@@ -37,20 +38,20 @@ internal fun StaffApartmentPicker(
     if (showing) {
         var query by rememberSaveable { mutableStateOf("") }
         var retry by remember { mutableIntStateOf(0) }
-        val result by produceState<Result<List<Apartment>>?>(null, load, retry) {
+        val result by produceState<Result<List<Apartment>>?>(null, load, query, retry) {
             value = null
-            value = featureResult("Não foi possível carregar os apartamentos.", load)
+            val search = query.trim()
+            if (search.isNotEmpty()) delay(250)
+            value = featureResult("Não foi possível carregar os apartamentos.") { load(search) }
         }
-        val visible = result?.getOrNull().orEmpty().filter {
-            it.number.contains(query.trim(), ignoreCase = true) || it.building.contains(query.trim(), ignoreCase = true)
-        }
+        val visible = result?.getOrNull().orEmpty()
         AlertDialog(
             onDismissRequest = { showing = false },
             title = { Text("Selecionar apartamento") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                     OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(), singleLine = true,
-                        label = { Text("Buscar por número ou bloco") })
+                        label = { Text("Buscar por número, bloco ou morador") })
                     val error = result?.appError()
                     when {
                         result == null -> LoadingView(message = "Carregando apartamentos...")

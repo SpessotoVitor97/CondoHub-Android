@@ -33,6 +33,7 @@ import com.condohub.android.R
 import com.condohub.android.design.*
 import com.condohub.android.domain.*
 import com.condohub.android.util.Formatter
+import java.time.Clock
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -40,10 +41,11 @@ fun HomeScreen(
     viewModel: HomeCoordinatorViewModel,
     user: User?,
     onNotifications: () -> Unit,
+    clock: Clock = Clock.systemDefaultZone(),
     quickActionContent: @Composable (HomeQuickAction, () -> Unit) -> Unit,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    val formatter = remember { Formatter() }
+    val formatter = remember(clock) { Formatter(clock) }
     LifecycleResumeEffect(user) {
         viewModel.refresh(user)
         onPauseOrDispose {}

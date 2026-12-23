@@ -262,6 +262,47 @@ class ApiRepositoriesTest {
         assertEquals(0, server.requestCount)
     }
 
+    @Test
+    fun staffApartmentSearchDelegatesToServerSearchEndpoint() = runBlocking {
+        val staff = resident.copy(role = UserRole.STAFF, apartmentId = null)
+        val apartments = ApiApartmentRepository(api) { staff }
+        val unit = """{"id":"$id","number":"304","building":"A","floor":3,"parkingSpaces":[],"householdMembers":[],"pets":[],"vehicles":[]}"""
+        reply("[$unit]")
+        assertEquals(1, apartments.searchApartments("").size)
+        assertEquals("/api/v1/apartments/search?limit=100&offset=0", server.takeRequest().path)
+
+        reply("[$unit]")
+        assertEquals("304", apartments.searchApartments("  marina silva  ").single().number)
+        assertEquals("/api/v1/apartments/search?q=marina%20silva&limit=100&offset=0", server.takeRequest().path)
+    }
+
+    @Test
+    fun facilityTimeZoneLoadsFromCondoSettingsAndFallsBackOnForbidden() = runBlocking {
+        val utcClock = Clock.fixed(Instant.parse("2026-12-21T11:00:00Z"), ZoneId.of("UTC"))
+        val facilityZone = FacilityTimeZone(api::facilityTimeZone, utcClock.zone)
+        val facilityClock = FacilityClock(utcClock, facilityZone::current)
+        val reservations = ApiReservationRepository(api, facilityClock) { resident }
+
+        reply("""{"timeZone":"America/Sao_Paulo"}""")
+        assertEquals(ZoneId.of("America/Sao_Paulo"), facilityZone.refresh())
+        assertEquals("/api/v1/condo/settings", server.takeRequest().path)
+
+        val item = """{"id":"$id","area":"bbq_area","date":"2026-12-23","startTime":"10:00","endTime":"11:00","status":"pending","reservationCode":"API-1","fee":100}"""
+        reply(item)
+        assertEquals(Instant.parse("2026-12-23T03:00:00Z"), reservations.getReservation(id).date)
+        server.takeRequest()
+
+        reply("""{"error":"Administrator or resident role required"}""", 403)
+        assertEquals(ZoneId.of("UTC"), facilityZone.refresh())
+        assertEquals("/api/v1/condo/settings", server.takeRequest().path)
+
+        reply("""{"timeZone":"America/Sao_Paulo"}""")
+        facilityZone.refresh()
+        server.takeRequest()
+        facilityZone.clear()
+        assertEquals(ZoneId.of("UTC"), facilityClock.zone)
+    }
+
     private fun reply(body: String, code: Int = 200) {
         server.enqueue(MockResponse().setResponseCode(code).setBody(body))
     }
