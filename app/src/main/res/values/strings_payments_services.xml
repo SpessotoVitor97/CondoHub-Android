@@ -1,7 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="payments_demo">Demonstração: nenhum pagamento será processado de verdade.</string>
-    <string name="payments_provider_unavailable">O provedor de pagamentos ainda não está disponível.</string>
+    <string name="payments_checkout_resident_only">A simulação de pagamento está disponível apenas para moradores.</string>
+    <string name="payments_simulated_notice">Pagamento simulado. Nenhuma cobrança será realizada.</string>
+    <string name="payments_simulated_receipt">O status foi atualizado. Nenhuma cobrança foi realizada.</string>
     <string name="payments_pending_count">Pendentes: %1$d</string>
     <string name="payments_overdue_count">Atrasados: %1$d</string>
     <string name="payments_pending">Pendentes</string>

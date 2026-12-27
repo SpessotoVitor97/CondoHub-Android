@@ -48,7 +48,11 @@ fun PaymentsScreen(viewModel: PaymentsViewModel, onBack: () -> Unit) {
         }
         item {
             Text(
-                stringResource(if (viewModel.isDemo) R.string.payments_demo else R.string.payments_provider_unavailable),
+                stringResource(when {
+                    viewModel.isDemo -> R.string.payments_demo
+                    viewModel.offersSimulatedCheckout -> R.string.payments_simulated_notice
+                    else -> R.string.payments_checkout_resident_only
+                }),
                 color = CondoTheme.colors.secondaryText,
             )
         }
@@ -130,13 +134,13 @@ fun PaymentsScreen(viewModel: PaymentsViewModel, onBack: () -> Unit) {
                     state.receipt != null -> {
                         Text(stringResource(R.string.payments_receipt), style = CondoTypography.sectionTitle)
                         Invoice(requireNotNull(state.receipt))
-                        Text(stringResource(R.string.payments_receipt_demo))
+                        Text(stringResource(if (viewModel.isDemo) R.string.payments_receipt_demo else R.string.payments_simulated_receipt))
                         PrimaryButton(stringResource(R.string.done), close, Modifier.fillMaxWidth().testTag("payments.receipt.done"))
                     }
                     showPaymentMethods -> {
                         Text(stringResource(R.string.payments_simulate), style = CondoTypography.sectionTitle)
                         Text(formatter.formatCurrency(selected.amount), style = CondoTypography.largeTitle)
-                        Text(stringResource(R.string.payments_demo))
+                        Text(stringResource(if (viewModel.isDemo) R.string.payments_demo else R.string.payments_simulated_notice))
                         PaymentMethod.entries.forEach { method ->
                             SecondaryButton(
                                 method.displayName,

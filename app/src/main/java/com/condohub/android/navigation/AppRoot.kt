@@ -185,8 +185,11 @@ private fun ColumnScope.MainNavigation(dependencies: DependencyContainer, user: 
             )
         }
         composable(AppRoute.PAYMENTS.path) {
-            val model = remember(dependencies) {
-                PaymentsViewModel(dependencies.paymentRepository, dependencies.paymentsUseCase, isDemo = !dependencies.usesApi)
+            val model = remember(dependencies, user?.role) {
+                PaymentsViewModel(
+                    dependencies.paymentRepository, dependencies.paymentsUseCase, isDemo = !dependencies.usesApi,
+                    isApiResident = dependencies.usesApi && user?.role == UserRole.RESIDENT,
+                )
             }
             PaymentsScreen(model) { controller.popBackStack() }
         }

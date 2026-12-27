@@ -7,7 +7,6 @@ import com.condohub.android.domain.CommunityCategory
 import com.condohub.android.domain.CommunityPost
 import com.condohub.android.domain.CommunityRepository
 import com.condohub.android.domain.User
-import com.condohub.android.domain.UserRole
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -54,7 +53,7 @@ internal class CommunityViewModel(
         return try {
             val authorApartment = when {
                 selectedApartment != null -> selectedApartment.number
-                serverDerivesResidentAuthor && user.role == UserRole.RESIDENT -> ""
+                serverDerivesResidentAuthor -> ""
                 else -> user.apartmentId?.let { apartmentRepository.getApartment(it) }?.let { "$apartmentLabel ${it.number}" }.orEmpty()
             }
             val post = repository.createPost(

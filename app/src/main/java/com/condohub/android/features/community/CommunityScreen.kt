@@ -11,6 +11,7 @@ import androidx.compose.material.icons.filled.Person
 import androidx.compose.material3.*
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -28,6 +29,14 @@ import com.condohub.android.domain.CommunityRepository
 import com.condohub.android.domain.User
 import com.condohub.android.util.Formatter
 import kotlinx.coroutines.launch
+import java.util.UUID
+
+private val apartmentSelectionSaver = listSaver<Apartment?, String>(
+    save = { apartment ->
+        apartment?.let { listOf(it.id.toString(), it.number, it.building, it.floor.toString()) }.orEmpty()
+    },
+    restore = { (id, number, building, floor) -> Apartment(UUID.fromString(id), number, building, floor.toInt()) },
+)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -44,6 +53,7 @@ fun CommunityScreen(
     var showComposer by rememberSaveable { mutableStateOf(false) }
     var draft by rememberSaveable { mutableStateOf("") }
     var reportId by rememberSaveable { mutableStateOf<String?>(null) }
+    var apartment by rememberSaveable(stateSaver = apartmentSelectionSaver) { mutableStateOf<Apartment?>(null) }
     val title = stringResource(R.string.community_post_title)
     val apartmentLabel = stringResource(R.string.apartment)
 
@@ -87,11 +97,11 @@ fun CommunityScreen(
         }
     }
     if (showComposer && user != null) {
-        var apartment by remember { mutableStateOf<Apartment?>(null) }
         val close = {
             if (!state.actionInProgress) {
                 showComposer = false
                 draft = ""
+                apartment = null
                 viewModel.dismissPublishError()
             }
         }
@@ -118,11 +128,12 @@ fun CommunityScreen(
                             if (viewModel.publish(user, title, draft, apartmentLabel, apartment)) {
                                 showComposer = false
                                 draft = ""
+                                apartment = null
                             }
                         }
                     },
                     modifier = Modifier.fillMaxWidth().testTag("community.publish"),
-                    enabled = (loadApartments == null || apartment != null) &&
+                    enabled = (serverDerivesResidentAuthor || loadApartments == null || apartment != null) &&
                         draft.isNotBlank() && !state.isRefreshing && !state.actionInProgress,
                     isLoading = state.actionInProgress,
                 )

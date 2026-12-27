@@ -20,6 +20,7 @@ class DependencyContainer private constructor(
 
     internal val usesApi = backend != null
     internal val facilityClock: Clock = backend?.facilityClock ?: clock
+    internal val apiHomeRepository = backend?.let { ApiHomeRepository(it.api) }
     val demoSessionStore = DemoSessionStore(clock)
     private val mockUserRepository = MockUserRepository(demoSessionStore)
     private val apiPayments = backend?.let { ApiPaymentRepository(it.api, it.session::user) }
@@ -50,7 +51,7 @@ class DependencyContainer private constructor(
     val documentRepository: DocumentRepository =
         backend?.let { ApiDocumentRepository(it.api) } ?: MockDocumentRepository(demoSessionStore)
     val notificationRepository: NotificationRepository =
-        backend?.let { ApiNotificationRepository(it.api) } ?: MockNotificationRepository(demoSessionStore)
+        backend?.let { ApiNotificationRepository(it.api, it.session::user) } ?: MockNotificationRepository(demoSessionStore)
     val communityRepository: CommunityRepository =
         backend?.let { ApiCommunityRepository(it.api, it.session::user) } ?: MockCommunityRepository(demoSessionStore)
     val authService = if (apiUsers != null) {
@@ -85,7 +86,7 @@ class DependencyContainer private constructor(
         private val baseUrl = BuildConfig.API_BASE_URL.takeIf { BuildConfig.DEBUG || it.startsWith("https://") }.orEmpty()
         val session = ApiSession(AndroidSessionStorage(context, baseUrl.trimEnd('/')), clock)
         val api = CondoApi(baseUrl, session::token, session::invalidate)
-        val facilityTimeZone = FacilityTimeZone(api::facilityTimeZone, clock.zone)
+        val facilityTimeZone = FacilityTimeZone({ api.facilityTimeZone(session.user().role) }, clock.zone)
         val facilityClock: Clock = FacilityClock(clock, facilityTimeZone::current)
     }
 }

@@ -32,7 +32,9 @@ class PaymentsViewModel(
     private val repository: PaymentRepository,
     private val useCase: PaymentsUseCase,
     internal val isDemo: Boolean,
+    private val isApiResident: Boolean = false,
 ) {
+    internal val offersSimulatedCheckout = isDemo || isApiResident
     private val mutableState = MutableStateFlow(PaymentsUiState())
     val state = mutableState.asStateFlow()
 
@@ -53,7 +55,7 @@ class PaymentsViewModel(
         mutableState.update { summarize(it.copy(filter = filter), it.payments) }
     }
 
-    internal fun canProcessPayment(payment: Payment) = isDemo && useCase.canProcessPayment(payment)
+    internal fun canProcessPayment(payment: Payment) = offersSimulatedCheckout && useCase.canProcessPayment(payment)
 
     internal fun shouldShowPaymentMethods(checkoutRequested: Boolean, payment: Payment) =
         checkoutRequested && canProcessPayment(payment)
@@ -70,7 +72,9 @@ class PaymentsViewModel(
             }
         } catch (error: Exception) {
             if (error is CancellationException) throw error
-            mutableState.update { it.copy(paymentError = AppError.Data("Não foi possível simular o pagamento.")) }
+            mutableState.update {
+                it.copy(paymentError = error as? AppError.Validation ?: AppError.Data("Não foi possível simular o pagamento."))
+            }
         } finally {
             mutableState.update { it.copy(isProcessing = false) }
         }
