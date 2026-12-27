@@ -12,6 +12,7 @@ import java.util.UUID
 
 internal class ApiVisitorRepository(
     private val api: CondoApi,
+    private val clock: Clock,
     private val currentUser: () -> User,
 ) : VisitorRepository {
     override suspend fun getVisitors() = api.list("visitors", JsonObject::toVisitor)
@@ -29,7 +30,11 @@ internal class ApiVisitorRepository(
     )
     override suspend fun cancelVisitor(id: UUID) = api.change("visitors/$id", "PATCH", statusBody("cancelled"))
 
-    override suspend fun getUpcomingVisitors() = api.list("visitors?segment=upcoming", JsonObject::toVisitor)
+    override suspend fun getUpcomingVisitors(): List<Visitor> {
+        val visitors = api.list("visitors?segment=upcoming", JsonObject::toVisitor)
+        val now = clock.instant()
+        return visitors.filter { it.arrivalDate >= now }
+    }
     override suspend fun getVisitorHistory() = api.list("visitors?segment=history", JsonObject::toVisitor)
 
     private fun JsonObjectBuilder.putDetails(visitor: Visitor) {

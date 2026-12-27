@@ -41,7 +41,7 @@ class ApiRepositoriesTest {
 
     @Test
     fun featureListsSendServerFilters() = runBlocking {
-        val visitors = ApiVisitorRepository(api) { resident }
+        val visitors = ApiVisitorRepository(api, clock) { resident }
         val deliveries = ApiDeliveryRepository(api, clock) { resident }
         val reservations = ApiReservationRepository(api, clock) { resident }
         val payments = ApiPaymentRepository(api) { resident }
@@ -171,8 +171,18 @@ class ApiRepositoriesTest {
     }
 
     @Test
+    fun upcomingVisitorsExcludePastArrivalsEvenWhenTheApiSegmentIncludesThem() = runBlocking {
+        val repository = ApiVisitorRepository(api, clock) { resident }
+        val visitor = """{"id":"$id","name":"Julia","phone":"123","arrivalDate":"%s","expirationDate":"2026-12-22T18:00:00Z","accessCode":"ABC123","status":"pending","visitorType":"guest"}"""
+        val arrivals = listOf(clock.instant().minusSeconds(1), clock.instant(), clock.instant().plusSeconds(1))
+        reply(arrivals.joinToString(",", "[", "]") { visitor.format(it) })
+        assertEquals(arrivals.drop(1), repository.getUpcomingVisitors().map { it.arrivalDate })
+        assertEquals("/api/v1/visitors?segment=upcoming&limit=100&offset=0", server.takeRequest().path)
+    }
+
+    @Test
     fun visitorsUsePagedModelReadsAndResidentWriteFields() = runBlocking {
-        val repository = ApiVisitorRepository(api) { resident }
+        val repository = ApiVisitorRepository(api, clock) { resident }
         val item = """{"id":"$id","name":"Julia","phone":"123","arrivalDate":"2026-12-22T09:00:00Z","expirationDate":"2026-12-22T18:00:00Z","accessCode":"ABC123","status":"pending","visitorType":"guest"}"""
         reply("[" + List(100) { item }.joinToString(",") + "]")
         reply("[$item]")
@@ -234,7 +244,7 @@ class ApiRepositoriesTest {
     fun staffLoadsApartmentsAndSendsOnlyTheCurrentFormsSelection() = runBlocking {
         val staff = resident.copy(role = UserRole.STAFF, apartmentId = null)
         val apartments = ApiApartmentRepository(api) { staff }
-        val visitors = ApiVisitorRepository(api) { staff }
+        val visitors = ApiVisitorRepository(api, clock) { staff }
         val unit = """{"id":"$id","number":"302","building":"A","floor":3,"parkingSpaces":[],"householdMembers":[],"pets":[],"vehicles":[]}"""
         val visitor = """{"id":"$id","name":"Julia","phone":"123","arrivalDate":"2026-12-22T09:00:00Z","expirationDate":"2026-12-22T18:00:00Z","accessCode":"ABC123","status":"pending","visitorType":"guest"}"""
         reply("[$unit]")

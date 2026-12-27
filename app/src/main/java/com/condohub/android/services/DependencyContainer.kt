@@ -38,7 +38,7 @@ class DependencyContainer private constructor(
             null
         }
     val visitorRepository: VisitorRepository =
-        backend?.let { ApiVisitorRepository(it.api, it.session::user) } ?: MockVisitorRepository(demoSessionStore)
+        backend?.let { ApiVisitorRepository(it.api, clock, it.session::user) } ?: MockVisitorRepository(demoSessionStore)
     val deliveryRepository: DeliveryRepository =
         backend?.let { ApiDeliveryRepository(it.api, clock, it.session::user) } ?: MockDeliveryRepository(demoSessionStore)
     val maintenanceRepository: MaintenanceRepository =
