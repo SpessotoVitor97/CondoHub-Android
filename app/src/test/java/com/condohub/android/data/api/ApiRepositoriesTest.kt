@@ -433,6 +433,15 @@ class ApiRepositoriesTest {
     }
 
     @Test
+    fun staffUsesDeviceTimeZoneWhenCondoSettingsDoNotExist() = runBlocking {
+        val deviceZone = ZoneId.of("UTC")
+        val facilityZone = FacilityTimeZone({ api.facilityTimeZone(UserRole.STAFF) }, deviceZone)
+        reply("""{"error":"Record not found"}""", 404)
+        assertEquals(deviceZone, facilityZone.refresh())
+        assertEquals("/api/v1/condo/settings", server.takeRequest().path)
+    }
+
+    @Test
     fun facilityTimeZoneLoadsForStaffAndOnlyAcceptsForbiddenForResidents() = runBlocking {
         val utcClock = Clock.fixed(Instant.parse("2026-12-21T11:00:00Z"), ZoneId.of("UTC"))
         var role = UserRole.STAFF

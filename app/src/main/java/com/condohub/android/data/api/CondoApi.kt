@@ -88,7 +88,8 @@ internal class CondoApi(
     }
 
     suspend fun facilityTimeZone(role: UserRole): ZoneId? {
-        val response = request("condo/settings", allowForbidden = role == UserRole.RESIDENT).body ?: return null
+        val response = request("condo/settings", allowForbidden = role == UserRole.RESIDENT, allowNotFound = true).body
+            ?: return null
         val zone = decode { response.jsonObject.optional("timeZone") } ?: return null
         return try {
             ZoneId.of(zone)
@@ -104,6 +105,7 @@ internal class CondoApi(
         authenticated: Boolean = true,
         allowLegacyAvailability: Boolean = false,
         allowForbidden: Boolean = false,
+        allowNotFound: Boolean = false,
     ): ApiResponse {
         val url = base?.resolve("${origin}/api/v1/$path") ?: throw AppError.Network("Endereço da API não configurado.")
         val bearer = if (authenticated) token() ?: throw AppError.Authentication("Sessão ausente.") else null
@@ -126,7 +128,7 @@ internal class CondoApi(
             }
             402 -> throw AppError.Validation("Pagamento simulado recusado. Nenhuma cobrança foi realizada.")
             403 -> if (allowForbidden) null else throw AppError.Data("Esta operação não está disponível para sua conta.")
-            404 -> throw AppError.Data("Registro não encontrado.")
+            404 -> if (allowNotFound) null else throw AppError.Data("Registro não encontrado.")
             409 -> throw AppError.Validation(conflictMessage(payload))
             429 -> throw AppError.Network("Muitas solicitações. Tente novamente em instantes.")
             else -> throw AppError.Network("Servidor indisponível (HTTP $status).")
