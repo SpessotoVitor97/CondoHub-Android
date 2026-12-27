@@ -2,6 +2,7 @@ package com.condohub.android.features.payments
 
 import com.condohub.android.data.DemoSessionStore
 import com.condohub.android.data.MockPaymentRepository
+import com.condohub.android.domain.AppError
 import com.condohub.android.domain.Payment
 import com.condohub.android.domain.PaymentMethod
 import com.condohub.android.domain.PaymentRepository
@@ -56,7 +57,7 @@ class PaymentsViewModelTest {
             .sortedByDescending { it.paidDate ?: it.dueDate }, viewModel.state.value.visiblePayments)
     }
 
-    @Test fun livePaymentStaysPendingWhenNoProviderIsAvailable() = runTest {
+    @Test fun livePaymentStaysPendingForNonResidents() = runTest {
         val viewModel = PaymentsViewModel(repository, PaymentsUseCase(), isDemo = false)
         viewModel.loadPayments()
         val payment = viewModel.state.value.visiblePayments.first()
@@ -64,6 +65,31 @@ class PaymentsViewModelTest {
         viewModel.processPayment(payment.id, PaymentMethod.PIX)
         assertEquals(payment, viewModel.state.value.visiblePayments.first())
         assertNull(viewModel.state.value.receipt)
+    }
+
+    @Test fun residentApiCheckoutCanRetryAfterDeclineAndShowsSimulatedReceipt() = runTest {
+        val decline = AppError.Validation("Pagamento simulado recusado.")
+        var shouldDecline = true
+        val source = object : PaymentRepository by repository {
+            override suspend fun processPayment(id: UUID, method: PaymentMethod): Payment {
+                if (shouldDecline) throw decline
+                return repository.processPayment(id, method)
+            }
+        }
+        val viewModel = PaymentsViewModel(source, PaymentsUseCase(), isDemo = false, isApiResident = true)
+        viewModel.loadPayments()
+        val payment = viewModel.state.value.visiblePayments.first()
+        assertTrue(viewModel.shouldShowPaymentMethods(checkoutRequested = true, payment = payment))
+        viewModel.processPayment(payment.id, PaymentMethod.PIX)
+        assertSame(decline, viewModel.state.value.paymentError)
+        assertNull(viewModel.state.value.receipt)
+        assertTrue(payment in viewModel.state.value.visiblePayments)
+
+        shouldDecline = false
+        viewModel.processPayment(payment.id, PaymentMethod.PIX)
+        assertNull(viewModel.state.value.paymentError)
+        assertEquals(PaymentStatus.PAID, viewModel.state.value.receipt?.status)
+        assertTrue(payment !in viewModel.state.value.visiblePayments)
     }
 
     @Test fun acceptedPaymentMovesToHistoryAndProducesReceipt() = runTest {

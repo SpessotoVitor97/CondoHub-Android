@@ -122,7 +122,7 @@ fun CommunityScreen(
                         }
                     },
                     modifier = Modifier.fillMaxWidth().testTag("community.publish"),
-                    enabled = (loadApartments == null || apartment != null) &&
+                    enabled = (serverDerivesResidentAuthor || loadApartments == null || apartment != null) &&
                         draft.isNotBlank() && !state.isRefreshing && !state.actionInProgress,
                     isLoading = state.actionInProgress,
                 )

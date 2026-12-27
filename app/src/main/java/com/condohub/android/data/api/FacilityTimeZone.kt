@@ -22,8 +22,6 @@ internal class FacilityTimeZone(
             throw cancelled
         } catch (_: AppError.Network) {
             null
-        } catch (_: AppError.Data) {
-            null
         }
         resolved.set(zone)
         return zone ?: fallback

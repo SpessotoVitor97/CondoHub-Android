@@ -89,7 +89,7 @@ class VisitorsViewModel(
         } catch (error: CancellationException) {
             throw error
         } catch (error: Exception) {
-            mutableState.update { it.copy(error = AppError.Data("Não foi possível criar o convite")) }
+            mutableState.update { it.copy(error = error as? AppError.Validation ?: AppError.Data("Não foi possível criar o convite")) }
             null
         }
     }
@@ -111,7 +111,7 @@ class VisitorsViewModel(
         } catch (error: CancellationException) {
             throw error
         } catch (error: Exception) {
-            mutableState.update { it.copy(error = AppError.Data("Não foi possível cancelar o visitante")) }
+            mutableState.update { it.copy(error = error as? AppError.Validation ?: AppError.Data("Não foi possível cancelar o visitante")) }
         }
     }
 

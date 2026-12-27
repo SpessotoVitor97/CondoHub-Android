@@ -34,6 +34,7 @@ class HomeCoordinatorViewModel(
     private val announcements: HomeAnnouncementsViewModel,
     private val notifications: NotificationRepository,
     private val home: HomeUseCase,
+    private val loadApiHome: (suspend (User) -> HomeUiState?)? = null,
 ) : ViewModel() {
     private val mutableState = MutableStateFlow(HomeUiState())
     val state = mutableState.asStateFlow()
@@ -42,6 +43,22 @@ class HomeCoordinatorViewModel(
         if (mutableState.value.isLoading) return null
         mutableState.update { it.copy(isLoading = true, error = null) }
         return viewModelScope.launch {
+            if (user != null && loadApiHome != null) {
+                val result = load("Não foi possível carregar os dados do resumo") { loadApiHome.invoke(user) }
+                val snapshot = result.getOrNull()
+                if (snapshot != null || result.isFailure) {
+                    mutableState.update { current ->
+                        (snapshot ?: current).copy(
+                            isLoading = false,
+                            hasLoaded = true,
+                            error = result.exceptionOrNull() as? AppError,
+                            selectedAnnouncement = current.selectedAnnouncement,
+                            quickAction = current.quickAction,
+                        )
+                    }
+                    return@launch
+                }
+            }
             val summaryResult = async { load("Não foi possível carregar os dados do resumo") { summary.load(user) } }
             val deliveriesResult = async { load("Não foi possível carregar as encomendas") { deliveries.load() } }
             val upcomingResult = async { load("Não foi possível carregar os próximos eventos") { upcoming.load() } }
@@ -95,6 +112,29 @@ class HomeCoordinatorViewModel(
                 HomeAnnouncementsViewModel(announcementRepository, homeUseCase),
                 notificationRepository,
                 homeUseCase,
+                apiHomeRepository?.let { repository ->
+                    { user ->
+                        repository.load(user)?.let { snapshot ->
+                            val apartment = try {
+                                apartmentRepository.getApartment(snapshot.apartmentId)
+                            } catch (error: CancellationException) {
+                                throw error
+                            } catch (_: Exception) {
+                                null
+                            }
+                            HomeUiState(
+                                summary = HomeSummary(
+                                    homeUseCase.getGreeting(user), apartment,
+                                    snapshot.outstandingBalance, snapshot.activeMaintenanceCount,
+                                ),
+                                deliveries = snapshot.deliveries.take(2),
+                                upcoming = snapshot.upcoming.take(3),
+                                announcements = HomeAnnouncements(snapshot.importantAnnouncement, snapshot.recentAnnouncements.take(3)),
+                                unreadNotifications = snapshot.unreadNotifications,
+                            )
+                        }
+                    }
+                },
             )
         }
     }

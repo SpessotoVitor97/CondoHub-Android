@@ -5,7 +5,6 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonObjectBuilder
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
-import java.security.SecureRandom
 import java.time.Clock
 import java.time.Instant
 import java.time.ZoneId
@@ -13,11 +12,8 @@ import java.util.UUID
 
 internal class ApiVisitorRepository(
     private val api: CondoApi,
-    private val clock: Clock,
     private val currentUser: () -> User,
 ) : VisitorRepository {
-    private val random = SecureRandom()
-
     override suspend fun getVisitors() = api.list("visitors", JsonObject::toVisitor)
     override suspend fun getVisitor(id: UUID) = api.record("visitors/$id", map = JsonObject::toVisitor)
     override suspend fun createVisitor(visitor: Visitor): Visitor {
@@ -25,10 +21,6 @@ internal class ApiVisitorRepository(
             putUnit(currentUser(), visitor.apartmentId)
             putDetails(visitor)
             put("visitorType", visitor.visitorType.wireValue)
-            put("accessCode", visitor.accessCode.ifBlank {
-                val alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
-                buildString { repeat(6) { append(alphabet[random.nextInt(alphabet.length)]) } }
-            })
         }
         return api.record("visitors", "POST", body, map = JsonObject::toVisitor)
     }
@@ -37,12 +29,8 @@ internal class ApiVisitorRepository(
     )
     override suspend fun cancelVisitor(id: UUID) = api.change("visitors/$id", "PATCH", statusBody("cancelled"))
 
-    override suspend fun getUpcomingVisitors() = getVisitors().filter {
-        it.arrivalDate >= clock.instant() && it.status != VisitorStatus.CANCELLED
-    }
-    override suspend fun getVisitorHistory() = getVisitors().filter {
-        it.arrivalDate < clock.instant() || it.status == VisitorStatus.CANCELLED
-    }
+    override suspend fun getUpcomingVisitors() = api.list("visitors?segment=upcoming", JsonObject::toVisitor)
+    override suspend fun getVisitorHistory() = api.list("visitors?segment=history", JsonObject::toVisitor)
 
     private fun JsonObjectBuilder.putDetails(visitor: Visitor) {
         put("name", visitor.name)
@@ -67,14 +55,11 @@ internal class ApiDeliveryRepository(
         if (currentUser().role != UserRole.STAFF) {
             throw AppError.Data("A portaria deve confirmar a retirada da encomenda.")
         }
-        return api.record("deliveries/$id", "PATCH", buildJsonObject {
-            putStatus("picked_up")
-            put("pickupAt", clock.instant().toString())
-        }, map = JsonObject::toDelivery)
+        return api.record("deliveries/$id", "PATCH", statusBody("picked_up"), map = JsonObject::toDelivery)
     }
     override suspend fun getRecentDeliveries(): List<Delivery> {
         val weekAgo = clock.instant().atZone(clock.zone).minusWeeks(1).toInstant()
-        return getDeliveries().filter { it.receivedAt >= weekAgo }
+        return api.list("deliveries?receivedSince=$weekAgo", JsonObject::toDelivery)
     }
 }
 
@@ -97,10 +82,15 @@ internal class ApiPaymentRepository(
     }, map = JsonObject::toPayment)
 
     override suspend fun processPayment(id: UUID, method: PaymentMethod): Payment =
-        throw AppError.Validation("O provedor de pagamentos ainda não está disponível.")
+        api.record("payments/$id/pay", "POST", buildJsonObject {
+            put("paymentMethod", method.wireValue)
+        }, map = JsonObject::toPayment)
 
-    override suspend fun getOutstandingBalance() = PaymentsUseCase().getOutstandingBalance(getPayments())
-    override suspend fun getPaymentHistory() = getPayments().filter { it.status == PaymentStatus.PAID }.sortedByDescending { it.paidDate }
+    override suspend fun getOutstandingBalance(): Double {
+        val path = currentUser().summaryPath("payments") ?: return PaymentsUseCase().getOutstandingBalance(getPayments())
+        return api.record(path) { it.number("outstandingTotalMinor") / 100.0 }
+    }
+    override suspend fun getPaymentHistory() = api.list("payments?segment=history", JsonObject::toPayment)
 }
 
 internal class ApiReservationRepository(
@@ -123,18 +113,13 @@ internal class ApiReservationRepository(
             put("startTime", reservation.startTime)
             put("endTime", reservation.endTime)
             put("numberOfPeople", 1)
-            if (user.role != UserRole.RESIDENT) {
-                put("residentName", user.name)
-                put("reservationCode", UUID.randomUUID().toString())
-                put("fee", reservation.area.fee)
-            }
         }, map = ::decode)
     }
     override suspend fun cancelReservation(id: UUID) = api.change("reservations/$id", "PATCH", statusBody("cancelled"))
-    override suspend fun getUpcomingReservations() = ReservationSchedule.upcoming(getReservations(), clock.instant(), clock.zone)
+    override suspend fun getUpcomingReservations() = api.list("reservations?segment=upcoming", ::decode)
     override suspend fun getBookedSlots(area: ReservationArea, date: Instant, zone: ZoneId): List<ReservationBookedSlot> {
         val day = date.atZone(zone).toLocalDate()
-        return api.reservationAvailability("area=${area.wireValue}&date=$day") {
+        return api.reservationAvailability("area=${area.wireValue}&date=$day&version=2") {
             ReservationBookedSlot(it.string("startTime"), it.string("endTime"))
         }?.distinct()?.sortedBy { it.startTime } ?: super.getBookedSlots(area, date, zone)
     }
@@ -163,9 +148,7 @@ internal class ApiMaintenanceRepository(
         "maintenance/${request.id}", "PATCH", buildJsonObject { putDetails(request) }, map = JsonObject::toMaintenance,
     )
     override suspend fun cancelMaintenanceRequest(id: UUID) = api.change("maintenance/$id", "PATCH", statusBody("cancelled"))
-    override suspend fun getActiveRequests() = getMaintenanceRequests().filter {
-        it.status != MaintenanceStatus.COMPLETED && it.status != MaintenanceStatus.CANCELLED
-    }
+    override suspend fun getActiveRequests() = api.list("maintenance?segment=active", JsonObject::toMaintenance)
 
     private fun JsonObjectBuilder.putDetails(request: MaintenanceRequest) {
         put("title", request.title)

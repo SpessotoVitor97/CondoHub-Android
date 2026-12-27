@@ -18,8 +18,7 @@ internal class ApiApartmentRepository(
         val path = if (trimmed.isEmpty()) {
             "apartments/search"
         } else {
-            val encoded = URLEncoder.encode(trimmed, Charsets.UTF_8.name()).replace("+", "%20")
-            "apartments/search?q=$encoded"
+            "apartments/search?q=${encodeQuery(trimmed)}"
         }
         return api.list(path, JsonObject::toApartment)
     }
@@ -44,50 +43,58 @@ internal class ApiApartmentRepository(
 }
 
 internal class ApiAnnouncementRepository(private val api: CondoApi) : AnnouncementRepository {
-    override suspend fun getAnnouncements() = api.list("announcements", JsonObject::toAnnouncement).sortedByDescending { it.createdAt }
+    override suspend fun getAnnouncements() = api.list("announcements?order=newest", JsonObject::toAnnouncement)
     override suspend fun getAnnouncement(id: UUID) = api.record("announcements/$id", map = JsonObject::toAnnouncement)
     override suspend fun markAsRead(id: UUID) = api.change("announcements/$id/read", "PUT")
-    override suspend fun getUnreadAnnouncements() = getAnnouncements().filterNot { it.isRead }
+    override suspend fun getUnreadAnnouncements() = api.list("announcements?order=newest&unread=true", JsonObject::toAnnouncement)
 }
 
 internal class ApiDocumentRepository(private val api: CondoApi) : DocumentRepository {
-    override suspend fun getDocuments() = api.list("documents", JsonObject::toDocument).sortedByDescending { it.date }
+    override suspend fun getDocuments() = api.list("documents?order=newest", JsonObject::toDocument)
     override suspend fun getDocument(id: UUID) = api.record("documents/$id", map = JsonObject::toDocument)
-    override suspend fun getDocumentsByCategory(category: DocumentCategory) = getDocuments().filter { it.category == category }
-    override suspend fun searchDocuments(query: String) = getDocuments().filter {
-        it.title.contains(query, ignoreCase = true) || it.category.displayName.contains(query, ignoreCase = true)
+    override suspend fun getDocumentsByCategory(category: DocumentCategory) =
+        api.list("documents?order=newest&category=${category.wireValue}", JsonObject::toDocument)
+    override suspend fun searchDocuments(query: String): List<Document> {
+        val trimmed = query.trim()
+        return if (trimmed.isEmpty()) getDocuments()
+        else api.list("documents?order=newest&q=${encodeQuery(trimmed)}", JsonObject::toDocument)
     }
 }
 
-internal class ApiNotificationRepository(private val api: CondoApi) : NotificationRepository {
-    override suspend fun getNotifications() = api.list("notifications", JsonObject::toNotification).sortedByDescending { it.date }
+internal class ApiNotificationRepository(
+    private val api: CondoApi,
+    private val currentUser: () -> User,
+) : NotificationRepository {
+    override suspend fun getNotifications() = api.list("notifications?order=newest", JsonObject::toNotification)
     override suspend fun getNotification(id: UUID) = api.record("notifications/$id", map = JsonObject::toNotification)
     override suspend fun markAsRead(id: UUID) = api.change("notifications/$id", "PATCH", buildJsonObject { put("isRead", true) })
     override suspend fun markAllAsRead() = getUnreadNotifications().forEach { markAsRead(it.id) }
-    override suspend fun getUnreadCount() = getUnreadNotifications().size
-    override suspend fun getUnreadNotifications() = getNotifications().filterNot { it.isRead }
+    override suspend fun getUnreadCount(): Int {
+        val path = currentUser().summaryPath("notifications") ?: return getUnreadNotifications().size
+        return api.record(path) { it.int("unreadCount") }
+    }
+    override suspend fun getUnreadNotifications() = api.list("notifications?order=newest&unread=true", JsonObject::toNotification)
 }
 
 internal class ApiCommunityRepository(
     private val api: CondoApi,
     private val currentUser: () -> User,
 ) : CommunityRepository {
-    override suspend fun getPosts() = api.list("community-posts", JsonObject::toPost).sortedByDescending { it.createdAt }
+    override suspend fun getPosts() = api.list("community-posts?order=newest", JsonObject::toPost)
     override suspend fun getPost(id: UUID) = api.record("community-posts/$id", map = JsonObject::toPost)
     override suspend fun createPost(post: CommunityPost): CommunityPost {
         val user = currentUser()
         return api.record("community-posts", "POST", buildJsonObject {
-            putUnit(user, post.apartmentId)
+            if (user.role != UserRole.RESIDENT) post.apartmentId?.let { put("apartmentId", it.toString()) }
             put("title", post.title)
             put("body", post.body)
             put("category", post.category.wireValue)
             putNullable("imageUrl", post.imageUrl)
-            if (user.role != UserRole.RESIDENT) {
-                put("authorName", user.name)
-                put("authorApartment", post.authorApartment)
-            }
         }, map = JsonObject::toPost)
     }
     override suspend fun reportPost(id: UUID) = api.change("community-posts/$id", "PATCH", buildJsonObject { put("isReported", true) })
-    override suspend fun getPostsByCategory(category: CommunityCategory) = getPosts().filter { it.category == category }
+    override suspend fun getPostsByCategory(category: CommunityCategory) =
+        api.list("community-posts?order=newest&category=${category.wireValue}", JsonObject::toPost)
 }
+
+private fun encodeQuery(value: String) = URLEncoder.encode(value, Charsets.UTF_8.name()).replace("+", "%20")

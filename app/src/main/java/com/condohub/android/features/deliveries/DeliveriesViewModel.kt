@@ -73,7 +73,9 @@ class DeliveriesViewModel(
         } catch (error: CancellationException) {
             throw error
         } catch (error: Exception) {
-            mutableState.update { it.copy(error = AppError.Data("Não foi possível marcar como retirado")) }
+            mutableState.update {
+                it.copy(error = error as? AppError.Validation ?: AppError.Data("Não foi possível marcar como retirado"))
+            }
         } finally {
             mutableState.update { it.copy(isMarkingPickedUp = false) }
         }

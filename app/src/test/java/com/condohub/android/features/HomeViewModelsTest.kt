@@ -116,7 +116,40 @@ class HomeViewModelsTest {
         assertEquals(notifications.getUnreadCount(), model.state.value.unreadNotifications)
     }
 
-    private fun coordinator(notificationRepository: NotificationRepository = notifications) =
+    @Test fun coordinatorUsesApiSnapshotAndKeepsItOnRefreshFailure() = runTest(dispatcher) {
+        var fail = false
+        val model = coordinator(loadApiHome = {
+            if (fail) throw AppError.Network("Offline")
+            HomeUiState(summary = HomeSummary(outstandingBalance = 12.34), unreadNotifications = 8)
+        })
+        val user = store.state.value.currentUser
+        model.selectQuickAction(HomeQuickAction.VISITORS)
+        requireNotNull(model.refresh(user)).join()
+        assertEquals(12.34, model.state.value.summary.outstandingBalance, 0.0)
+        assertEquals(8, model.state.value.unreadNotifications)
+        assertEquals(HomeQuickAction.VISITORS, model.state.value.quickAction)
+        assertTrue(model.state.value.deliveries.isEmpty())
+        assertNull(model.state.value.error)
+
+        fail = true
+        requireNotNull(model.refresh(user)).join()
+        assertEquals(8, model.state.value.unreadNotifications)
+        assertTrue(model.state.value.error is AppError.Data)
+        assertFalse(model.state.value.isLoading)
+    }
+
+    @Test fun coordinatorUsesExistingSectionsWhenApiHasNoApartmentScope() = runTest(dispatcher) {
+        val model = coordinator(loadApiHome = { null })
+        requireNotNull(model.refresh(store.state.value.currentUser.copy(role = UserRole.STAFF, apartmentId = null))).join()
+        assertTrue(model.state.value.hasLoaded)
+        assertTrue(model.state.value.deliveries.isNotEmpty())
+        assertNull(model.state.value.error)
+    }
+
+    private fun coordinator(
+        notificationRepository: NotificationRepository = notifications,
+        loadApiHome: (suspend (User) -> HomeUiState?)? = null,
+    ) =
         HomeCoordinatorViewModel(
             summaryModel,
             HomeDeliveriesViewModel(deliveries, home),
@@ -124,5 +157,6 @@ class HomeViewModelsTest {
             HomeAnnouncementsViewModel(announcements, home),
             notificationRepository,
             home,
+            loadApiHome,
         )
 }
