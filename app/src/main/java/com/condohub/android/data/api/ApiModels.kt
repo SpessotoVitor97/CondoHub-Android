@@ -100,8 +100,6 @@ internal fun JsonObjectBuilder.putUnit(user: User, apartmentId: UUID?) {
 internal fun JsonObjectBuilder.putStatus(status: String) = put("status", status)
 internal fun statusBody(status: String) = buildJsonObject { putStatus(status) }
 
-internal fun User.summaryPath(resource: String): String? = if (role == UserRole.RESIDENT) {
-    "$resource/summary"
-} else {
-    apartmentId?.let { "$resource/summary?apartmentId=$it" }
+internal fun User.summaryPath(resource: String): String? = apartmentId?.let {
+    if (role == UserRole.RESIDENT) "$resource/summary" else "$resource/summary?apartmentId=$it"
 }

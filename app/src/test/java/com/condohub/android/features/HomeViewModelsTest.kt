@@ -1,6 +1,8 @@
 package com.condohub.android.features
 
 import com.condohub.android.data.*
+import com.condohub.android.data.api.ApiHomeRepository
+import com.condohub.android.data.api.CondoApi
 import com.condohub.android.domain.*
 import com.condohub.android.features.home.*
 import java.time.Clock
@@ -143,6 +145,18 @@ class HomeViewModelsTest {
         requireNotNull(model.refresh(store.state.value.currentUser.copy(role = UserRole.STAFF, apartmentId = null))).join()
         assertTrue(model.state.value.hasLoaded)
         assertTrue(model.state.value.deliveries.isNotEmpty())
+        assertNull(model.state.value.error)
+    }
+
+    @Test fun residentWithoutApartmentStillLoadsBuildingAnnouncements() = runTest(dispatcher) {
+        val repository = ApiHomeRepository(CondoApi("http://localhost", token = { error("No API request expected") }))
+        val model = coordinator(loadApiHome = { user ->
+            check(repository.load(user) == null)
+            null
+        })
+        requireNotNull(model.refresh(store.state.value.currentUser.copy(apartmentId = null))).join()
+        assertEquals(announcements.getAnnouncements().first { it.category == AnnouncementCategory.IMPORTANT },
+            model.state.value.announcements.important)
         assertNull(model.state.value.error)
     }
 
